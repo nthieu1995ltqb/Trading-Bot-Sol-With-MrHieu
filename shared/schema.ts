@@ -27,6 +27,10 @@ export const tradingBots = pgTable("trading_bots", {
   priceDropTriggerPercent: decimal("price_drop_trigger_percent", { precision: 5, scale: 2 }),
   buyRules: jsonb("buy_rules").notNull(),
   dcaRules: jsonb("dca_rules").notNull(),
+  dcaMode: text("dca_mode").notNull().default("manual"),
+  dcaBaseDropPercent: decimal("dca_base_drop_percent", { precision: 5, scale: 2 }),
+  dcaPriceStepMultiplier: decimal("dca_price_step_multiplier", { precision: 6, scale: 4 }),
+  dcaMoneyMultiplier: decimal("dca_money_multiplier", { precision: 6, scale: 4 }),
   isActive: boolean("is_active").default(true),
   isCompleted: boolean("is_completed").default(false),
   autoRestart: boolean("auto_restart").default(false),
@@ -106,6 +110,46 @@ export const insertBotSchema = createInsertSchema(tradingBots).omit({
 }).extend({
   maxRestartCycles: z.number().int().min(1).optional(),
   currentCycle: z.number().int().min(1).optional(),
+  dcaMode: z.enum(["manual", "auto"]).default("manual"),
+  dcaBaseDropPercent: z.string().optional().refine((val) => {
+    if (!val) return true;
+    const num = parseFloat(val);
+    return !isNaN(num) && num >= 0.5 && num <= 90;
+  }, { message: "DCA base drop must be between 0.5 and 90" }),
+  dcaPriceStepMultiplier: z.string().optional().refine((val) => {
+    if (!val) return true;
+    const num = parseFloat(val);
+    return !isNaN(num) && num >= 0.1 && num <= 2;
+  }, { message: "Price step multiplier must be between 0.1 and 2" }),
+  dcaMoneyMultiplier: z.string().optional().refine((val) => {
+    if (!val) return true;
+    const num = parseFloat(val);
+    return !isNaN(num) && num >= 1 && num <= 10;
+  }, { message: "Money multiplier must be between 1 and 10" }),
+}).superRefine((data, ctx) => {
+  if (data.dcaMode === "auto") {
+    if (!data.dcaBaseDropPercent) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "DCA base drop percent is required in auto mode",
+        path: ["dcaBaseDropPercent"],
+      });
+    }
+    if (!data.dcaPriceStepMultiplier) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Price step multiplier is required in auto mode",
+        path: ["dcaPriceStepMultiplier"],
+      });
+    }
+    if (!data.dcaMoneyMultiplier) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Money multiplier is required in auto mode",
+        path: ["dcaMoneyMultiplier"],
+      });
+    }
+  }
 });
 
 export const insertTradeSchema = createInsertSchema(tradeHistory).omit({
