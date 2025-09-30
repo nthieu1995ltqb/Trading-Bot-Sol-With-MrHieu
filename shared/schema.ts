@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, decimal, integer, boolean, timestamp, jsonb, index } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, decimal, integer, boolean, timestamp, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -61,6 +61,35 @@ export const demoWallets = pgTable("demo_wallets", {
   btcBalance: decimal("btc_balance", { precision: 18, scale: 8 }).default("0.1"),
 });
 
+export const demoWalletBalances = pgTable("demo_wallet_balances", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tokenAddress: text("token_address").notNull(),
+  tokenSymbol: text("token_symbol").notNull(),
+  tokenName: text("token_name"),
+  balance: decimal("balance", { precision: 18, scale: 8 }).notNull().default("0"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  userIdIdx: index("demo_wallet_balances_user_id_idx").on(table.userId),
+  uniqueUserToken: uniqueIndex("demo_wallet_balances_user_token_unique").on(table.userId, table.tokenAddress),
+}));
+
+export const botCompletionHistory = pgTable("bot_completion_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  botId: varchar("bot_id").notNull().references(() => tradingBots.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  botName: text("bot_name").notNull(),
+  tokenSymbol: text("token_symbol").notNull(),
+  tokenName: text("token_name"),
+  profitLossPercent: decimal("profit_loss_percent", { precision: 10, scale: 2 }).notNull(),
+  totalInvested: decimal("total_invested", { precision: 18, scale: 8 }).notNull(),
+  finalValue: decimal("final_value", { precision: 18, scale: 8 }).notNull(),
+  completedAt: timestamp("completed_at").defaultNow(),
+}, (table) => ({
+  userIdIdx: index("bot_completion_history_user_id_idx").on(table.userId),
+  completedAtIdx: index("bot_completion_history_completed_at_idx").on(table.completedAt),
+}));
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -83,6 +112,16 @@ export const insertDemoWalletSchema = createInsertSchema(demoWallets).omit({
   userId: true,
 });
 
+export const insertDemoWalletBalanceSchema = createInsertSchema(demoWalletBalances).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertBotCompletionSchema = createInsertSchema(botCompletionHistory).omit({
+  id: true,
+  completedAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type TradingBot = typeof tradingBots.$inferSelect;
@@ -91,6 +130,10 @@ export type TradeEvent = typeof tradeHistory.$inferSelect;
 export type InsertTrade = z.infer<typeof insertTradeSchema>;
 export type DemoWallet = typeof demoWallets.$inferSelect;
 export type InsertDemoWallet = z.infer<typeof insertDemoWalletSchema>;
+export type DemoWalletBalance = typeof demoWalletBalances.$inferSelect;
+export type InsertDemoWalletBalance = z.infer<typeof insertDemoWalletBalanceSchema>;
+export type BotCompletionHistory = typeof botCompletionHistory.$inferSelect;
+export type InsertBotCompletion = z.infer<typeof insertBotCompletionSchema>;
 
 // Trading rule types
 export const TradingRuleSchema = z.object({

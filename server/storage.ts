@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type TradingBot, type InsertBot, type TradeEvent, type InsertTrade, type DemoWallet, type InsertDemoWallet, users, tradingBots, tradeHistory, demoWallets } from "@shared/schema";
+import { type User, type InsertUser, type TradingBot, type InsertBot, type TradeEvent, type InsertTrade, type DemoWallet, type InsertDemoWallet, type DemoWalletBalance, type InsertDemoWalletBalance, type BotCompletionHistory, type InsertBotCompletion, users, tradingBots, tradeHistory, demoWallets, demoWalletBalances, botCompletionHistory } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { drizzle } from "drizzle-orm/neon-http";
 import { neon } from "@neondatabase/serverless";
@@ -24,6 +24,13 @@ export interface IStorage {
   getDemoWallet(userId: string): Promise<DemoWallet | undefined>;
   createDemoWallet(wallet: InsertDemoWallet & { userId: string }): Promise<DemoWallet>;
   updateDemoWallet(userId: string, updates: Partial<DemoWallet>): Promise<DemoWallet | undefined>;
+  
+  getDemoWalletBalances(userId: string): Promise<DemoWalletBalance[]>;
+  getDemoWalletBalance(userId: string, tokenAddress: string): Promise<DemoWalletBalance | undefined>;
+  createOrUpdateDemoWalletBalance(balance: InsertDemoWalletBalance): Promise<DemoWalletBalance>;
+  
+  createBotCompletion(completion: InsertBotCompletion): Promise<BotCompletionHistory>;
+  getBotCompletionHistory(userId: string): Promise<BotCompletionHistory[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -31,12 +38,16 @@ export class MemStorage implements IStorage {
   private bots: Map<string, TradingBot>;
   private trades: Map<string, TradeEvent>;
   private demoWallets: Map<string, DemoWallet>;
+  private demoWalletBalances: Map<string, DemoWalletBalance>;
+  private botCompletions: Map<string, BotCompletionHistory>;
 
   constructor() {
     this.users = new Map();
     this.bots = new Map();
     this.trades = new Map();
     this.demoWallets = new Map();
+    this.demoWalletBalances = new Map();
+    this.botCompletions = new Map();
     
     // Create default demo user
     this.createDefaultDemoUser();
@@ -196,6 +207,62 @@ export class MemStorage implements IStorage {
     this.demoWallets.set(userId, updatedWallet);
     return updatedWallet;
   }
+
+  async getDemoWalletBalances(userId: string): Promise<DemoWalletBalance[]> {
+    return Array.from(this.demoWalletBalances.values()).filter(
+      balance => balance.userId === userId
+    );
+  }
+
+  async getDemoWalletBalance(userId: string, tokenAddress: string): Promise<DemoWalletBalance | undefined> {
+    return Array.from(this.demoWalletBalances.values()).find(
+      balance => balance.userId === userId && balance.tokenAddress === tokenAddress
+    );
+  }
+
+  async createOrUpdateDemoWalletBalance(balanceData: InsertDemoWalletBalance): Promise<DemoWalletBalance> {
+    const existing = await this.getDemoWalletBalance(balanceData.userId, balanceData.tokenAddress);
+    
+    if (existing) {
+      const updated: DemoWalletBalance = { 
+        ...existing, 
+        balance: balanceData.balance ?? "0"
+      };
+      this.demoWalletBalances.set(existing.id, updated);
+      return updated;
+    }
+    
+    const id = randomUUID();
+    const newBalance: DemoWalletBalance = {
+      id,
+      userId: balanceData.userId,
+      tokenAddress: balanceData.tokenAddress,
+      tokenSymbol: balanceData.tokenSymbol,
+      tokenName: balanceData.tokenName ?? null,
+      balance: balanceData.balance ?? "0",
+      createdAt: new Date(),
+    };
+    this.demoWalletBalances.set(id, newBalance);
+    return newBalance;
+  }
+
+  async createBotCompletion(completionData: InsertBotCompletion): Promise<BotCompletionHistory> {
+    const id = randomUUID();
+    const completion: BotCompletionHistory = {
+      ...completionData,
+      id,
+      tokenName: completionData.tokenName ?? null,
+      completedAt: new Date(),
+    };
+    this.botCompletions.set(id, completion);
+    return completion;
+  }
+
+  async getBotCompletionHistory(userId: string): Promise<BotCompletionHistory[]> {
+    return Array.from(this.botCompletions.values())
+      .filter(completion => completion.userId === userId)
+      .sort((a, b) => (b.completedAt?.getTime() || 0) - (a.completedAt?.getTime() || 0));
+  }
 }
 
 // PostgreSQL Database Storage Implementation
@@ -210,6 +277,11 @@ export class DbStorage implements IStorage {
   }
 
   private async initializeDefaultUser(): Promise<void> {
+    // Only create demo user in development environment
+    if (process.env.NODE_ENV === 'production') {
+      return;
+    }
+    
     try {
       const existing = await this.getUserByUsername("demo");
       if (!existing) {
@@ -226,7 +298,7 @@ export class DbStorage implements IStorage {
           usdcBalance: "5000",
           btcBalance: "0.1",
         });
-        console.log("Created default demo user and wallet");
+        console.log("Created default demo user and wallet (development only)");
       }
     } catch (error) {
       console.error("Error initializing default user:", error);
@@ -338,6 +410,58 @@ export class DbStorage implements IStorage {
       .where(eq(demoWallets.userId, userId))
       .returning();
     return result[0];
+  }
+
+  async getDemoWalletBalances(userId: string): Promise<DemoWalletBalance[]> {
+    return await this.db
+      .select()
+      .from(demoWalletBalances)
+      .where(eq(demoWalletBalances.userId, userId));
+  }
+
+  async getDemoWalletBalance(userId: string, tokenAddress: string): Promise<DemoWalletBalance | undefined> {
+    const result = await this.db
+      .select()
+      .from(demoWalletBalances)
+      .where(and(
+        eq(demoWalletBalances.userId, userId),
+        eq(demoWalletBalances.tokenAddress, tokenAddress)
+      ));
+    return result[0];
+  }
+
+  async createOrUpdateDemoWalletBalance(balanceData: InsertDemoWalletBalance): Promise<DemoWalletBalance> {
+    const { sql: rawSql } = await import('drizzle-orm');
+    const result = await this.db
+      .insert(demoWalletBalances)
+      .values(balanceData)
+      .onConflictDoUpdate({
+        target: [demoWalletBalances.userId, demoWalletBalances.tokenAddress],
+        set: {
+          balance: rawSql`excluded.balance`,
+          tokenSymbol: rawSql`excluded.token_symbol`,
+          tokenName: rawSql`excluded.token_name`,
+        },
+      })
+      .returning();
+    return result[0];
+  }
+
+  async createBotCompletion(completionData: InsertBotCompletion): Promise<BotCompletionHistory> {
+    const result = await this.db
+      .insert(botCompletionHistory)
+      .values(completionData)
+      .returning();
+    return result[0];
+  }
+
+  async getBotCompletionHistory(userId: string): Promise<BotCompletionHistory[]> {
+    const { desc } = await import('drizzle-orm');
+    return await this.db
+      .select()
+      .from(botCompletionHistory)
+      .where(eq(botCompletionHistory.userId, userId))
+      .orderBy(desc(botCompletionHistory.completedAt));
   }
 }
 
