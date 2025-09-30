@@ -28,11 +28,13 @@ export const tradingBots = pgTable("trading_bots", {
   buyRules: jsonb("buy_rules").notNull(),
   dcaRules: jsonb("dca_rules").notNull(),
   isActive: boolean("is_active").default(true),
+  isCompleted: boolean("is_completed").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => ({
   userIdIdx: index("trading_bots_user_id_idx").on(table.userId),
   isActiveIdx: index("trading_bots_is_active_idx").on(table.isActive),
+  isCompletedIdx: index("trading_bots_is_completed_idx").on(table.isCompleted),
 }));
 
 export const tradeHistory = pgTable("trade_history", {
