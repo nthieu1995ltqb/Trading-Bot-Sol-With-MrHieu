@@ -3,16 +3,19 @@ import { BotCreator } from "@/components/bot-creator";
 import { BotStatus } from "@/components/bot-status";
 import { WalletConnector } from "@/components/wallet-connector";
 import { SwapModal } from "@/components/swap-modal";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
 import { TradingBot } from "@shared/schema";
 
 export default function Dashboard() {
   const [isDemo, setIsDemo] = useState(true);
   const [showSwapModal, setShowSwapModal] = useState(false);
   const [activeView, setActiveView] = useState<"create" | "dashboard" | "history">("create");
+  const { toast } = useToast();
 
   const { data: bots = [], isLoading } = useQuery<TradingBot[]>({
     queryKey: ["/api/bots"],
@@ -20,6 +23,26 @@ export default function Dashboard() {
   });
 
   const activeBots = bots.filter(bot => bot.isActive);
+
+  const toggleBotMutation = useMutation({
+    mutationFn: async ({ botId, action }: { botId: string; action: 'start' | 'stop' }) => {
+      return await apiRequest('POST', `/api/bots/${botId}/${action}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/bots'] });
+      toast({
+        title: "Thành công",
+        description: "Đã cập nhật trạng thái bot",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Lỗi",
+        description: "Không thể thay đổi trạng thái bot",
+        variant: "destructive",
+      });
+    },
+  });
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -197,9 +220,14 @@ export default function Dashboard() {
                             <Button
                               size="sm"
                               variant={bot.isActive ? "destructive" : "default"}
+                              onClick={() => toggleBotMutation.mutate({ 
+                                botId: bot.id, 
+                                action: bot.isActive ? 'stop' : 'start' 
+                              })}
+                              disabled={toggleBotMutation.isPending}
                               data-testid={`button-toggle-bot-${bot.id}`}
                             >
-                              {bot.isActive ? "Dừng" : "Khởi động"}
+                              {toggleBotMutation.isPending ? "Đang xử lý..." : bot.isActive ? "Dừng" : "Khởi động"}
                             </Button>
                           </div>
                         </CardContent>

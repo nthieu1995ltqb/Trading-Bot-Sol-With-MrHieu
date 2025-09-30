@@ -283,11 +283,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/bots/:id/start', async (req, res) => {
     try {
       const { id } = req.params;
+      
+      // Update bot to active first
+      await storage.updateBot(id, { isActive: true });
+      
       const success = await tradingBotService.startBot(id);
       
       if (!success) {
         return res.status(400).json({ error: 'Failed to start bot' });
       }
+      
+      broadcast({
+        type: 'BOT_UPDATED',
+        data: await storage.getBot(id)
+      });
       
       res.json({ success: true });
     } catch (error) {
@@ -304,6 +313,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!success) {
         return res.status(400).json({ error: 'Failed to stop bot' });
       }
+      
+      broadcast({
+        type: 'BOT_UPDATED',
+        data: await storage.getBot(id)
+      });
       
       res.json({ success: true });
     } catch (error) {

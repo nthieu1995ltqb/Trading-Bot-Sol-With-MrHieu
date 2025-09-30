@@ -12,6 +12,15 @@ export class TradingBotService {
       return false;
     }
 
+    // Check if already running (idempotency)
+    if (this.pollingIntervals.has(botId)) {
+      console.log(`Bot ${botId} already running`);
+      return true;
+    }
+
+    // Clear any previous price tracking state for fresh start
+    this.previousPrices.delete(botId);
+
     // Start polling for this bot
     const interval = setInterval(async () => {
       await this.processBotCycle(bot);
@@ -23,19 +32,25 @@ export class TradingBotService {
   }
 
   async stopBot(botId: string): Promise<boolean> {
+    const bot = await storage.getBot(botId);
+    if (!bot) {
+      return false;
+    }
+
+    // Clear interval if exists
     const interval = this.pollingIntervals.get(botId);
     if (interval) {
       clearInterval(interval);
       this.pollingIntervals.delete(botId);
-      
-      // Cleanup price tracking state
-      this.previousPrices.delete(botId);
-      
-      await storage.updateBot(botId, { isActive: false });
-      console.log(`Stopped trading bot ${botId}`);
-      return true;
     }
-    return false;
+    
+    // Cleanup price tracking state
+    this.previousPrices.delete(botId);
+    
+    // Always update isActive to false (idempotent)
+    await storage.updateBot(botId, { isActive: false });
+    console.log(`Stopped trading bot ${botId}`);
+    return true;
   }
 
   async processBotCycle(bot: TradingBot): Promise<void> {
