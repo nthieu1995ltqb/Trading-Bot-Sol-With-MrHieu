@@ -40,12 +40,12 @@ export const tradingBots = pgTable("trading_bots", {
 export const tradeHistory = pgTable("trade_history", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   botId: varchar("bot_id").notNull().references(() => tradingBots.id, { onDelete: 'cascade' }),
-  eventType: text("event_type").notNull(), // BUY, DCA, SELL, STOP
+  eventType: text("event_type").notNull(), // BUY, DCA, SELL, COMPLETE
   priceUsd: decimal("price_usd", { precision: 18, scale: 8 }),
   tokenQuantity: decimal("token_quantity", { precision: 18, scale: 8 }),
   usdtSpent: decimal("usdt_spent", { precision: 18, scale: 8 }),
   txHash: text("tx_hash"),
-  note: text("note"), // For STOP event: reason for stopping
+  note: text("note"), // For COMPLETE event: reason for completion
   timestamp: timestamp("timestamp").defaultNow(),
 }, (table) => ({
   botIdIdx: index("trade_history_bot_id_idx").on(table.botId),
