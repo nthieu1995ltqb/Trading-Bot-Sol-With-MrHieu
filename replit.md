@@ -1,0 +1,127 @@
+# Trade Bot SOL with Mr. Hieu
+
+## Overview
+
+This is a Solana trading bot application that monitors token pairs on decentralized exchanges (DEX) and executes automated trades based on user-defined rules. The application provides both demo and live trading modes, allowing users to test strategies with virtual funds before committing real capital.
+
+The bot fetches real-time token data from DexScreener API, evaluates custom trading rules (buy conditions, DCA triggers, take profit, stop loss), and can execute trades automatically. It features a Vietnamese language interface and focuses on Solana blockchain tokens, though other chains can be added.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Technology Stack:**
+- React with TypeScript for type-safe UI development
+- Vite as the build tool and development server
+- Wouter for lightweight client-side routing
+- TanStack Query (React Query) for server state management and caching
+- Shadcn/ui component library built on Radix UI primitives
+- Tailwind CSS for styling with CSS variables for theming
+
+**Key Design Decisions:**
+- Component-based architecture with reusable UI components in `client/src/components/ui/`
+- Custom hooks for domain logic (`use-dexscreener`, `use-phantom-wallet`, `use-toast`)
+- Path aliases configured for clean imports (`@/` for client src, `@shared/` for shared code)
+- Dark theme by default with a sophisticated color palette for trading interfaces
+
+### Backend Architecture
+
+**Technology Stack:**
+- Express.js for the REST API server
+- WebSocket (ws library) for real-time bidirectional communication
+- TypeScript throughout for type safety
+- Drizzle ORM for database operations with PostgreSQL dialect
+- In-memory storage fallback (MemStorage class) for development
+
+**API Design:**
+- RESTful endpoints for CRUD operations on bots, users, wallets, and trade history
+- WebSocket server on `/ws` path for real-time token price updates and bot status broadcasts
+- Proxy pattern: server fetches from DexScreener API and caches results to avoid rate limits
+- Middleware for request logging and JSON body parsing with raw body preservation
+
+**Trading Engine:**
+- `TradingBotService` manages bot lifecycle (start/stop) and executes trading logic
+- Polling-based architecture: bots check conditions every 5 seconds
+- State machine for bot status: WAITING_FOR_ENTRY → ENTERED → DCA_1/2/3 → CLOSED
+- Rule evaluation engine that checks user-defined conditions against live token metrics
+- Demo mode simulates trades without blockchain interaction
+
+### Data Storage
+
+**Database Schema (PostgreSQL via Drizzle ORM):**
+- `users` table: Authentication (username/password, UUID primary keys)
+- `trading_bots` table: Bot configuration including chain/pair, rules, investment amounts, status
+- `trade_history` table: Audit log of all buy/DCA/sell events
+- `demo_wallets` table: Virtual balances for demo trading (USDT, SOL, USDC)
+
+**Design Rationale:**
+- Drizzle chosen for type-safe queries and schema-first approach
+- JSONB columns for flexible rule storage (buy_rules, dca_rules)
+- Decimal types for precise financial calculations
+- Timestamps for trade history and bot lifecycle tracking
+
+**Storage Abstraction:**
+- `IStorage` interface allows swapping between implementations
+- `MemStorage` class for development/testing without database
+- Default demo user created on initialization for quick testing
+
+### External Dependencies
+
+**DexScreener API:**
+- Public REST API: `https://api.dexscreener.com/latest/dex/pairs/{chainId}/{pairId}`
+- Provides real-time token pair data: price, volume, transactions, liquidity
+- Client-side caching (5-second TTL) to minimize requests
+- Response structure includes base/quote tokens, price changes, transaction counts
+
+**Solana Web3.js:**
+- `@solana/web3.js` library for blockchain interaction
+- PublicKey handling for wallet addresses
+- Prepared for future integration with actual trade execution
+
+**Phantom Wallet:**
+- Browser extension wallet for Solana
+- `usePhantomWallet` hook manages connection state
+- Currently used for authentication; trade execution to be implemented
+
+**Neon Database:**
+- PostgreSQL-compatible serverless database (`@neondatabase/serverless`)
+- Configured via `DATABASE_URL` environment variable
+- Connection pooling handled by the driver
+
+**WebSocket Infrastructure:**
+- Server broadcasts token updates and bot status changes to all connected clients
+- Client reconnection logic with exponential backoff
+- Enables real-time UI updates without polling
+
+### State Management
+
+**Client-Side:**
+- TanStack Query for server state with aggressive caching (5-second refetch intervals)
+- React hooks (useState, useEffect) for component-local state
+- No global state management library; server state is source of truth
+
+**Server-Side:**
+- In-memory Maps for active bot polling intervals
+- Cache layer in DexScreenerService for API responses
+- WebSocket client set for broadcast management
+
+### Build and Deployment
+
+**Development:**
+- `npm run dev`: Runs tsx server with Vite middleware for HMR
+- Vite dev server proxies API requests to Express backend
+- TypeScript type checking with `npm run check`
+
+**Production:**
+- `npm run build`: Vite builds client to `dist/public`, esbuild bundles server to `dist/`
+- `npm start`: Runs compiled server bundle
+- Database migrations via `npm run db:push` (Drizzle Kit)
+
+**Configuration:**
+- Environment-based behavior (NODE_ENV)
+- Replit-specific plugins for development experience
+- Path resolution configured for both client and server code

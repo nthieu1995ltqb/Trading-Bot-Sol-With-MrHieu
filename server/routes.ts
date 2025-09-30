@@ -1,0 +1,262 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import WebSocket, { WebSocketServer } from "ws";
+import { storage } from "./storage";
+import { dexScreenerService } from "./services/dexscreener";
+import { tradingBotService } from "./services/trading-bot";
+import { insertBotSchema, TradingRulesSchema } from "@shared/schema";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  const httpServer = createServer(app);
+
+  // WebSocket server for real-time updates
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  
+  const clients = new Set<WebSocket>();
+  
+  wss.on('connection', (ws) => {
+    clients.add(ws);
+    console.log('Client connected to WebSocket');
+    
+    ws.on('close', () => {
+      clients.delete(ws);
+      console.log('Client disconnected from WebSocket');
+    });
+  });
+
+  // Broadcast function
+  const broadcast = (data: any) => {
+    clients.forEach(client => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(JSON.stringify(data));
+      }
+    });
+  };
+
+  // DexScreener API routes
+  app.get('/api/token/:chainId/:pairId', async (req, res) => {
+    try {
+      const { chainId, pairId } = req.params;
+      const tokenData = await dexScreenerService.getTokenPair(chainId, pairId);
+      
+      if (!tokenData) {
+        return res.status(404).json({ error: 'Token pair not found' });
+      }
+      
+      // Broadcast real-time data to connected clients
+      broadcast({
+        type: 'TOKEN_UPDATE',
+        data: tokenData
+      });
+      
+      res.json(tokenData);
+    } catch (error) {
+      console.error('Error fetching token data:', error);
+      res.status(500).json({ error: 'Failed to fetch token data' });
+    }
+  });
+
+  app.get('/api/search/:chainId/:query', async (req, res) => {
+    try {
+      const { chainId, query } = req.params;
+      const results = await dexScreenerService.searchTokens(chainId, query);
+      res.json(results);
+    } catch (error) {
+      console.error('Error searching tokens:', error);
+      res.status(500).json({ error: 'Failed to search tokens' });
+    }
+  });
+
+  // Trading bot routes
+  app.post('/api/bots', async (req, res) => {
+    try {
+      const botData = insertBotSchema.parse(req.body);
+      
+      // Validate trading rules
+      TradingRulesSchema.parse(botData.buyRules);
+      TradingRulesSchema.parse(botData.dcaRules);
+      
+      // Use demo user for now
+      const userId = "demo-user-1";
+      
+      const bot = await storage.createBot({
+        ...botData,
+        userId
+      });
+      
+      // Start the bot if it's active
+      if (bot.isActive) {
+        await tradingBotService.startBot(bot.id);
+      }
+      
+      broadcast({
+        type: 'BOT_CREATED',
+        data: bot
+      });
+      
+      res.json(bot);
+    } catch (error) {
+      console.error('Error creating bot:', error);
+      res.status(400).json({ error: 'Failed to create bot' });
+    }
+  });
+
+  app.get('/api/bots', async (req, res) => {
+    try {
+      const userId = "demo-user-1"; // Use demo user
+      const bots = await storage.getBotsByUser(userId);
+      res.json(bots);
+    } catch (error) {
+      console.error('Error fetching bots:', error);
+      res.status(500).json({ error: 'Failed to fetch bots' });
+    }
+  });
+
+  app.get('/api/bots/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      const bot = await storage.getBot(id);
+      
+      if (!bot) {
+        return res.status(404).json({ error: 'Bot not found' });
+      }
+      
+      res.json(bot);
+    } catch (error) {
+      console.error('Error fetching bot:', error);
+      res.status(500).json({ error: 'Failed to fetch bot' });
+    }
+  });
+
+  app.put('/api/bots/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+      
+      const bot = await storage.updateBot(id, updates);
+      
+      if (!bot) {
+        return res.status(404).json({ error: 'Bot not found' });
+      }
+      
+      broadcast({
+        type: 'BOT_UPDATED',
+        data: bot
+      });
+      
+      res.json(bot);
+    } catch (error) {
+      console.error('Error updating bot:', error);
+      res.status(500).json({ error: 'Failed to update bot' });
+    }
+  });
+
+  app.delete('/api/bots/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Stop the bot first
+      await tradingBotService.stopBot(id);
+      
+      const deleted = await storage.deleteBot(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ error: 'Bot not found' });
+      }
+      
+      broadcast({
+        type: 'BOT_DELETED',
+        data: { id }
+      });
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error deleting bot:', error);
+      res.status(500).json({ error: 'Failed to delete bot' });
+    }
+  });
+
+  app.post('/api/bots/:id/start', async (req, res) => {
+    try {
+      const { id } = req.params;
+      const success = await tradingBotService.startBot(id);
+      
+      if (!success) {
+        return res.status(400).json({ error: 'Failed to start bot' });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error starting bot:', error);
+      res.status(500).json({ error: 'Failed to start bot' });
+    }
+  });
+
+  app.post('/api/bots/:id/stop', async (req, res) => {
+    try {
+      const { id } = req.params;
+      const success = await tradingBotService.stopBot(id);
+      
+      if (!success) {
+        return res.status(400).json({ error: 'Failed to stop bot' });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error stopping bot:', error);
+      res.status(500).json({ error: 'Failed to stop bot' });
+    }
+  });
+
+  // Trade history routes
+  app.get('/api/bots/:id/trades', async (req, res) => {
+    try {
+      const { id } = req.params;
+      const trades = await storage.getTradeHistory(id);
+      res.json(trades);
+    } catch (error) {
+      console.error('Error fetching trade history:', error);
+      res.status(500).json({ error: 'Failed to fetch trade history' });
+    }
+  });
+
+  // Demo wallet routes
+  app.get('/api/wallet/demo', async (req, res) => {
+    try {
+      const userId = "demo-user-1"; // Use demo user
+      const wallet = await storage.getDemoWallet(userId);
+      
+      if (!wallet) {
+        return res.status(404).json({ error: 'Demo wallet not found' });
+      }
+      
+      res.json(wallet);
+    } catch (error) {
+      console.error('Error fetching demo wallet:', error);
+      res.status(500).json({ error: 'Failed to fetch demo wallet' });
+    }
+  });
+
+  app.put('/api/wallet/demo', async (req, res) => {
+    try {
+      const userId = "demo-user-1"; // Use demo user
+      const updates = req.body;
+      
+      const wallet = await storage.updateDemoWallet(userId, updates);
+      
+      if (!wallet) {
+        return res.status(404).json({ error: 'Demo wallet not found' });
+      }
+      
+      res.json(wallet);
+    } catch (error) {
+      console.error('Error updating demo wallet:', error);
+      res.status(500).json({ error: 'Failed to update demo wallet' });
+    }
+  });
+
+  // Start all active bots on server startup
+  tradingBotService.startAllActiveBots();
+
+  return httpServer;
+}

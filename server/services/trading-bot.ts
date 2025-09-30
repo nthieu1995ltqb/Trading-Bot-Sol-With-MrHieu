@@ -1,0 +1,311 @@
+import { storage } from "../storage";
+import { dexScreenerService } from "./dexscreener";
+import { TradingBot, TradingRule, DexScreenerTokenData } from "@shared/schema";
+
+export class TradingBotService {
+  private pollingIntervals = new Map<string, NodeJS.Timeout>();
+
+  async startBot(botId: string): Promise<boolean> {
+    const bot = await storage.getBot(botId);
+    if (!bot || !bot.isActive) {
+      return false;
+    }
+
+    // Start polling for this bot
+    const interval = setInterval(async () => {
+      await this.processBotCycle(bot);
+    }, 5000); // Poll every 5 seconds
+
+    this.pollingIntervals.set(botId, interval);
+    console.log(`Started trading bot ${botId} for pair ${bot.chainId}:${bot.pairId}`);
+    return true;
+  }
+
+  async stopBot(botId: string): Promise<boolean> {
+    const interval = this.pollingIntervals.get(botId);
+    if (interval) {
+      clearInterval(interval);
+      this.pollingIntervals.delete(botId);
+      
+      await storage.updateBot(botId, { isActive: false });
+      console.log(`Stopped trading bot ${botId}`);
+      return true;
+    }
+    return false;
+  }
+
+  async processBotCycle(bot: TradingBot): Promise<void> {
+    try {
+      // Get current token data
+      const tokenData = await dexScreenerService.getTokenPair(bot.chainId, bot.pairId);
+      if (!tokenData) {
+        console.error(`No token data available for bot ${bot.id}`);
+        return;
+      }
+
+      const currentPrice = parseFloat(tokenData.priceUsd);
+      
+      switch (bot.status) {
+        case "WAITING_FOR_ENTRY":
+          await this.checkEntryConditions(bot, tokenData);
+          break;
+          
+        case "ENTERED":
+        case "DCA_1":
+        case "DCA_2":
+        case "DCA_3":
+          await this.checkDcaConditions(bot, tokenData);
+          await this.checkExitConditions(bot, tokenData);
+          break;
+      }
+    } catch (error) {
+      console.error(`Error processing bot cycle for ${bot.id}:`, error);
+    }
+  }
+
+  private async checkEntryConditions(bot: TradingBot, tokenData: DexScreenerTokenData): Promise<void> {
+    const buyRules = bot.buyRules as TradingRule[];
+    
+    if (this.evaluateRules(buyRules, tokenData)) {
+      await this.executeBuy(bot, tokenData, "BUY");
+      await storage.updateBot(bot.id, { status: "ENTERED" });
+      console.log(`Bot ${bot.id} entered position at $${tokenData.priceUsd}`);
+    }
+  }
+
+  private async checkDcaConditions(bot: TradingBot, tokenData: DexScreenerTokenData): Promise<void> {
+    const dcaRules = bot.dcaRules as TradingRule[];
+    const currentDcaCount = this.getCurrentDcaCount(bot.status);
+    const maxDca = bot.maxDcaCount || 3;
+    
+    if (currentDcaCount < maxDca && this.evaluateRules(dcaRules, tokenData)) {
+      await this.executeBuy(bot, tokenData, "DCA");
+      const newStatus = `DCA_${currentDcaCount + 1}` as any;
+      await storage.updateBot(bot.id, { status: newStatus });
+      console.log(`Bot ${bot.id} executed DCA ${currentDcaCount + 1} at $${tokenData.priceUsd}`);
+    }
+  }
+
+  private async checkExitConditions(bot: TradingBot, tokenData: DexScreenerTokenData): Promise<void> {
+    const currentPrice = parseFloat(tokenData.priceUsd);
+    const avgPrice = await this.calculateAveragePrice(bot.id);
+    
+    if (avgPrice === 0) return;
+    
+    const profitPercent = ((currentPrice - avgPrice) / avgPrice) * 100;
+    
+    // Check take profit
+    if (profitPercent >= parseFloat(bot.takeProfitPercent)) {
+      await this.executeSell(bot, tokenData, "SELL");
+      await storage.updateBot(bot.id, { status: "CLOSED", isActive: false });
+      console.log(`Bot ${bot.id} hit take profit at ${profitPercent.toFixed(2)}%`);
+      this.stopBot(bot.id);
+      return;
+    }
+    
+    // Check stop loss
+    if (profitPercent <= -parseFloat(bot.stopLossPercent)) {
+      await this.executeSell(bot, tokenData, "SELL");
+      await storage.updateBot(bot.id, { status: "CLOSED", isActive: false });
+      console.log(`Bot ${bot.id} hit stop loss at ${profitPercent.toFixed(2)}%`);
+      this.stopBot(bot.id);
+      return;
+    }
+  }
+
+  private evaluateRules(rules: TradingRule[], tokenData: DexScreenerTokenData): boolean {
+    if (!rules || rules.length === 0) return false;
+
+    let result = true;
+    let currentOperator = "AND";
+
+    for (const rule of rules) {
+      const ruleResult = this.evaluateRule(rule, tokenData);
+      
+      if (currentOperator === "AND") {
+        result = result && ruleResult;
+      } else {
+        result = result || ruleResult;
+      }
+      
+      currentOperator = rule.logicalOperator || "AND";
+    }
+
+    return result;
+  }
+
+  private evaluateRule(rule: TradingRule, tokenData: DexScreenerTokenData): boolean {
+    const value = this.getMetricValue(rule.metric, tokenData);
+    
+    switch (rule.operator) {
+      case ">":
+        return value > rule.value;
+      case "<":
+        return value < rule.value;
+      case ">=":
+        return value >= rule.value;
+      case "<=":
+        return value <= rule.value;
+      case "=":
+        return value === rule.value;
+      default:
+        return false;
+    }
+  }
+
+  private getMetricValue(metric: string, tokenData: DexScreenerTokenData): number {
+    switch (metric) {
+      case "txns_m5_buys":
+        return tokenData.txns.m5.buys;
+      case "txns_m5_sells":
+        return tokenData.txns.m5.sells;
+      case "txns_h1_buys":
+        return tokenData.txns.h1.buys;
+      case "txns_h1_sells":
+        return tokenData.txns.h1.sells;
+      case "txns_h6_buys":
+        return tokenData.txns.h6.buys;
+      case "txns_h6_sells":
+        return tokenData.txns.h6.sells;
+      case "txns_h24_buys":
+        return tokenData.txns.h24.buys;
+      case "txns_h24_sells":
+        return tokenData.txns.h24.sells;
+      case "volume_m5":
+        return tokenData.volume.m5;
+      case "volume_h1":
+        return tokenData.volume.h1;
+      case "volume_h6":
+        return tokenData.volume.h6;
+      case "volume_h24":
+        return tokenData.volume.h24;
+      case "priceChange_m5":
+        return tokenData.priceChange.m5;
+      case "priceChange_h1":
+        return tokenData.priceChange.h1;
+      case "priceChange_h6":
+        return tokenData.priceChange.h6;
+      case "priceChange_h24":
+        return tokenData.priceChange.h24;
+      case "liquidity_usd":
+        return tokenData.liquidity.usd;
+      case "marketCap":
+        return tokenData.marketCap;
+      case "priceUsd":
+        return parseFloat(tokenData.priceUsd);
+      default:
+        return 0;
+    }
+  }
+
+  private async executeBuy(bot: TradingBot, tokenData: DexScreenerTokenData, eventType: "BUY" | "DCA"): Promise<void> {
+    const price = parseFloat(tokenData.priceUsd);
+    const usdtAmount = eventType === "BUY" ? parseFloat(bot.initialInvestment) : parseFloat(bot.dcaAmount);
+    const tokenQuantity = usdtAmount / price;
+
+    // For demo mode, just record the trade
+    if (bot.isDemo) {
+      await storage.createTradeEvent({
+        botId: bot.id,
+        eventType,
+        priceUsd: price.toString(),
+        tokenQuantity: tokenQuantity.toString(),
+        usdtSpent: usdtAmount.toString(),
+        txHash: `demo-${Date.now()}`,
+      });
+      
+      // Update demo wallet balance
+      if (bot.userId) {
+        const wallet = await storage.getDemoWallet(bot.userId);
+        if (wallet && wallet.usdtBalance) {
+          const newBalance = parseFloat(wallet.usdtBalance) - usdtAmount;
+          await storage.updateDemoWallet(bot.userId, {
+            usdtBalance: Math.max(0, newBalance).toString()
+          });
+        }
+      }
+    } else {
+      // TODO: Implement real blockchain transaction
+      console.log(`Real trading not implemented yet for bot ${bot.id}`);
+    }
+  }
+
+  private async executeSell(bot: TradingBot, tokenData: DexScreenerTokenData, eventType: "SELL"): Promise<void> {
+    const price = parseFloat(tokenData.priceUsd);
+    const totalTokens = await this.calculateTotalTokens(bot.id);
+    const usdtReceived = totalTokens * price;
+
+    // For demo mode, just record the trade
+    if (bot.isDemo) {
+      await storage.createTradeEvent({
+        botId: bot.id,
+        eventType,
+        priceUsd: price.toString(),
+        tokenQuantity: totalTokens.toString(),
+        usdtSpent: (-usdtReceived).toString(), // Negative because we're receiving
+        txHash: `demo-${Date.now()}`,
+      });
+      
+      // Update demo wallet balance
+      if (bot.userId) {
+        const wallet = await storage.getDemoWallet(bot.userId);
+        if (wallet && wallet.usdtBalance) {
+          const newBalance = parseFloat(wallet.usdtBalance) + usdtReceived;
+          await storage.updateDemoWallet(bot.userId, {
+            usdtBalance: newBalance.toString()
+          });
+        }
+      }
+    } else {
+      // TODO: Implement real blockchain transaction
+      console.log(`Real trading not implemented yet for bot ${bot.id}`);
+    }
+  }
+
+  private getCurrentDcaCount(status: string): number {
+    if (status === "DCA_1") return 1;
+    if (status === "DCA_2") return 2;
+    if (status === "DCA_3") return 3;
+    return 0;
+  }
+
+  private async calculateAveragePrice(botId: string): Promise<number> {
+    const trades = await storage.getTradeHistory(botId);
+    const buyTrades = trades.filter(t => t.eventType === "BUY" || t.eventType === "DCA");
+    
+    if (buyTrades.length === 0) return 0;
+    
+    let totalCost = 0;
+    let totalTokens = 0;
+    
+    for (const trade of buyTrades) {
+      totalCost += parseFloat(trade.usdtSpent);
+      totalTokens += parseFloat(trade.tokenQuantity);
+    }
+    
+    return totalTokens > 0 ? totalCost / totalTokens : 0;
+  }
+
+  private async calculateTotalTokens(botId: string): Promise<number> {
+    const trades = await storage.getTradeHistory(botId);
+    const buyTrades = trades.filter(t => t.eventType === "BUY" || t.eventType === "DCA");
+    
+    return buyTrades.reduce((total, trade) => total + parseFloat(trade.tokenQuantity), 0);
+  }
+
+  async startAllActiveBots(): Promise<void> {
+    const activeBots = await storage.getActiveBots();
+    for (const bot of activeBots) {
+      await this.startBot(bot.id);
+    }
+  }
+
+  async stopAllBots(): Promise<void> {
+    const botIds = Array.from(this.pollingIntervals.keys());
+    for (const botId of botIds) {
+      await this.stopBot(botId);
+    }
+  }
+}
+
+export const tradingBotService = new TradingBotService();

@@ -1,0 +1,242 @@
+import { useState } from "react";
+import { BotCreator } from "@/components/bot-creator";
+import { BotStatus } from "@/components/bot-status";
+import { WalletConnector } from "@/components/wallet-connector";
+import { SwapModal } from "@/components/swap-modal";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { TradingBot } from "@shared/schema";
+
+export default function Dashboard() {
+  const [isDemo, setIsDemo] = useState(true);
+  const [showSwapModal, setShowSwapModal] = useState(false);
+  const [activeView, setActiveView] = useState<"create" | "dashboard" | "history">("create");
+
+  const { data: bots = [], isLoading } = useQuery<TradingBot[]>({
+    queryKey: ["/api/bots"],
+    refetchInterval: 5000, // Refresh every 5 seconds
+  });
+
+  const activeBots = bots.filter(bot => bot.isActive);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      {/* Header */}
+      <header className="bg-card border-b border-border">
+        <div className="container mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-3">
+                <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
+                  <i className="fas fa-robot text-primary-foreground text-lg"></i>
+                </div>
+                <div>
+                  <h1 className="text-xl font-bold text-foreground">TRADE BOT SOL</h1>
+                  <p className="text-sm text-muted-foreground">WITH MR.HIEU</p>
+                </div>
+              </div>
+            </div>
+            
+            <div className="flex items-center space-x-4">
+              {/* Mode Toggle */}
+              <div className="flex items-center space-x-2 bg-secondary rounded-lg p-1">
+                <Button
+                  size="sm"
+                  variant={isDemo ? "default" : "ghost"}
+                  onClick={() => setIsDemo(true)}
+                  data-testid="button-demo-mode"
+                >
+                  DEMO
+                </Button>
+                <Button
+                  size="sm"
+                  variant={!isDemo ? "default" : "ghost"}
+                  onClick={() => setIsDemo(false)}
+                  data-testid="button-live-mode"
+                >
+                  Thực chiến
+                </Button>
+              </div>
+              
+              <WalletConnector isDemo={isDemo} />
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex h-[calc(100vh-80px)]">
+        {/* Sidebar */}
+        <aside className="w-72 bg-card border-r border-border overflow-y-auto scrollbar-thin">
+          <div className="p-6">
+            <nav className="space-y-2">
+              <Button
+                variant={activeView === "create" ? "default" : "ghost"}
+                className="w-full justify-start"
+                onClick={() => setActiveView("create")}
+                data-testid="nav-create-bot"
+              >
+                <i className="fas fa-plus-circle mr-3"></i>
+                Tạo Bot Mới
+              </Button>
+              <Button
+                variant={activeView === "dashboard" ? "default" : "ghost"}
+                className="w-full justify-start text-muted-foreground hover:bg-secondary hover:text-foreground"
+                onClick={() => setActiveView("dashboard")}
+                data-testid="nav-dashboard"
+              >
+                <i className="fas fa-chart-line mr-3"></i>
+                Dashboard
+              </Button>
+              <Button
+                variant={activeView === "history" ? "default" : "ghost"}
+                className="w-full justify-start text-muted-foreground hover:bg-secondary hover:text-foreground"
+                onClick={() => setActiveView("history")}
+                data-testid="nav-history"
+              >
+                <i className="fas fa-history mr-3"></i>
+                Lịch sử giao dịch
+              </Button>
+            </nav>
+          </div>
+          
+          {/* Active Bots */}
+          <div className="p-6 border-t border-border">
+            <h3 className="text-sm font-semibold text-foreground mb-4">
+              Bot đang chạy ({activeBots.length})
+            </h3>
+            <div className="space-y-3">
+              {isLoading ? (
+                <div className="text-sm text-muted-foreground">Đang tải...</div>
+              ) : activeBots.length === 0 ? (
+                <div className="text-sm text-muted-foreground">Chưa có bot nào đang chạy</div>
+              ) : (
+                activeBots.map((bot) => (
+                  <BotStatus key={bot.id} bot={bot} />
+                ))
+              )}
+            </div>
+          </div>
+        </aside>
+
+        {/* Main Content */}
+        <main className="flex-1 overflow-y-auto scrollbar-thin">
+          <div className="p-6">
+            {activeView === "create" && <BotCreator isDemo={isDemo} />}
+            {activeView === "dashboard" && (
+              <div className="max-w-6xl mx-auto">
+                <div className="mb-8">
+                  <h2 className="text-2xl font-bold text-foreground mb-2">Dashboard Bot Trading</h2>
+                  <p className="text-muted-foreground">Tổng quan về các bot đang hoạt động</p>
+                </div>
+
+                {bots.length === 0 ? (
+                  <Card>
+                    <CardContent className="pt-6">
+                      <div className="text-center py-8">
+                        <i className="fas fa-robot text-4xl text-muted-foreground mb-4"></i>
+                        <h3 className="text-lg font-semibold mb-2">Chưa có bot nào</h3>
+                        <p className="text-muted-foreground mb-4">
+                          Bắt đầu bằng cách tạo bot trading đầu tiên của bạn
+                        </p>
+                        <Button onClick={() => setActiveView("create")} data-testid="button-create-first-bot">
+                          <i className="fas fa-plus mr-2"></i>
+                          Tạo Bot Đầu Tiên
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {bots.map((bot) => (
+                      <Card key={bot.id} className="hover:shadow-lg transition-shadow">
+                        <CardContent className="pt-6">
+                          <div className="flex items-center justify-between mb-4">
+                            <div>
+                              <h3 className="font-semibold" data-testid={`text-bot-name-${bot.id}`}>
+                                {bot.tokenSymbol || bot.name}
+                              </h3>
+                              <p className="text-sm text-muted-foreground">
+                                {bot.chainId.toUpperCase()}
+                              </p>
+                            </div>
+                            <Badge
+                              variant={bot.isActive ? "default" : "secondary"}
+                              data-testid={`badge-bot-status-${bot.id}`}
+                            >
+                              {bot.isActive ? "Hoạt động" : "Dừng"}
+                            </Badge>
+                          </div>
+                          
+                          <div className="space-y-2 mb-4">
+                            <div className="flex justify-between text-sm">
+                              <span className="text-muted-foreground">Trạng thái:</span>
+                              <span data-testid={`text-bot-status-${bot.id}`}>{bot.status}</span>
+                            </div>
+                            <div className="flex justify-between text-sm">
+                              <span className="text-muted-foreground">Vốn đầu tư:</span>
+                              <span>${bot.initialInvestment}</span>
+                            </div>
+                            <div className="flex justify-between text-sm">
+                              <span className="text-muted-foreground">Chế độ:</span>
+                              <span>{bot.isDemo ? "DEMO" : "Thực chiến"}</span>
+                            </div>
+                          </div>
+                          
+                          <div className="flex space-x-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1"
+                              onClick={() => setShowSwapModal(true)}
+                              data-testid={`button-view-details-${bot.id}`}
+                            >
+                              Chi tiết
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant={bot.isActive ? "destructive" : "default"}
+                              data-testid={`button-toggle-bot-${bot.id}`}
+                            >
+                              {bot.isActive ? "Dừng" : "Khởi động"}
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {activeView === "history" && (
+              <div className="max-w-6xl mx-auto">
+                <div className="mb-8">
+                  <h2 className="text-2xl font-bold text-foreground mb-2">Lịch sử giao dịch</h2>
+                  <p className="text-muted-foreground">Xem lại các giao dịch đã thực hiện</p>
+                </div>
+                <Card>
+                  <CardContent className="pt-6">
+                    <div className="text-center py-8">
+                      <i className="fas fa-history text-4xl text-muted-foreground mb-4"></i>
+                      <h3 className="text-lg font-semibold mb-2">Chưa có giao dịch nào</h3>
+                      <p className="text-muted-foreground">
+                        Lịch sử giao dịch sẽ hiển thị ở đây khi bot bắt đầu hoạt động
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+
+      <SwapModal 
+        isOpen={showSwapModal}
+        onClose={() => setShowSwapModal(false)}
+        isDemo={isDemo}
+      />
+    </div>
+  );
+}
