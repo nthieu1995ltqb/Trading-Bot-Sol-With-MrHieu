@@ -2,6 +2,7 @@ import { useState } from "react";
 import { BotCreator } from "@/components/bot-creator";
 import { BotStatus } from "@/components/bot-status";
 import { BotTradeHistory } from "@/components/bot-trade-history";
+import { BotCompletionHistory } from "@/components/bot-completion-history";
 import { WalletConnector } from "@/components/wallet-connector";
 import { SwapModal } from "@/components/swap-modal";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -67,6 +68,7 @@ export default function Dashboard() {
     onSuccess: (_, botId) => {
       queryClient.invalidateQueries({ queryKey: ['/api/bots'] });
       queryClient.invalidateQueries({ queryKey: ['/api/bots', botId, 'trades'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/bots/completion-history'] });
       setBotToComplete(null);
       toast({
         title: "Hoàn tất",
@@ -288,11 +290,16 @@ export default function Dashboard() {
               </div>
             )}
             {activeView === "history" && (
-              <div className="max-w-6xl mx-auto">
+              <div className="max-w-6xl mx-auto space-y-6">
                 <div className="mb-8">
                   <h2 className="text-2xl font-bold text-foreground mb-2">Lịch sử giao dịch</h2>
-                  <p className="text-muted-foreground">Lịch sử các bot đã hoàn tất</p>
+                  <p className="text-muted-foreground">Lịch sử các bot đã hoàn tất và giao dịch</p>
                 </div>
+
+                {/* Completion History */}
+                <BotCompletionHistory />
+
+                {/* Trade History */}
                 <Card>
                   <CardContent className="pt-6">
                     {completedBots.length === 0 ? (
