@@ -24,6 +24,7 @@ export const tradingBots = pgTable("trading_bots", {
   maxDcaCount: integer("max_dca_count").default(3),
   takeProfitPercent: decimal("take_profit_percent", { precision: 5, scale: 2 }).notNull(),
   stopLossPercent: decimal("stop_loss_percent", { precision: 5, scale: 2 }).notNull(),
+  priceDropTriggerPercent: decimal("price_drop_trigger_percent", { precision: 5, scale: 2 }),
   buyRules: jsonb("buy_rules").notNull(),
   dcaRules: jsonb("dca_rules").notNull(),
   isActive: boolean("is_active").default(true),

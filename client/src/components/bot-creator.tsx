@@ -25,6 +25,13 @@ const createBotSchema = z.object({
   maxDcaCount: z.number().min(1).max(10),
   takeProfitPercent: z.string().min(1, "Vui lòng nhập % chốt lời"),
   stopLossPercent: z.string().min(1, "Vui lòng nhập % cắt lỗ"),
+  priceDropTriggerPercent: z.string().optional().refine((val) => {
+    if (!val || val === "") return true; // Empty is OK (optional)
+    const num = parseFloat(val);
+    return !isNaN(num) && num > 0 && num <= 100;
+  }, {
+    message: "% giảm giá phải từ 0.1 đến 100"
+  }),
   buyRules: TradingRulesSchema,
   dcaRules: TradingRulesSchema,
   isDemo: z.boolean(),
@@ -55,6 +62,7 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
       maxDcaCount: 3,
       takeProfitPercent: "20",
       stopLossPercent: "30",
+      priceDropTriggerPercent: "",
       buyRules: [],
       dcaRules: [],
       isDemo: isDemo,
@@ -242,22 +250,59 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                       Thiết lập các điều kiện để bot bắt đầu mua token
                     </p>
                     
-                    <FormField
-                      control={form.control}
-                      name="buyRules"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <RuleBuilder 
-                              rules={field.value}
-                              onChange={field.onChange}
-                              data-testid="rule-builder-buy"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    {/* Điều kiện 1: % Giảm giá */}
+                    <div className="mb-6 p-4 border border-primary/30 rounded-lg bg-primary/5">
+                      <h4 className="text-sm font-semibold mb-3 text-primary">Điều kiện 1: Giá giảm bao nhiêu % (mỗi 5s)</h4>
+                      <FormField
+                        control={form.control}
+                        name="priceDropTriggerPercent"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>% Giảm giá để kích hoạt (tùy chọn)</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="number"
+                                step="0.1"
+                                min="0"
+                                max="100"
+                                placeholder="Ví dụ: 5 (nghĩa là giá giảm 5%)"
+                                data-testid="input-price-drop-trigger"
+                                {...field}
+                              />
+                            </FormControl>
+                            <p className="text-xs text-muted-foreground mt-2">
+                              Bot sẽ kiểm tra mỗi 5 giây. Nếu giá giảm đủ % này, sẽ chuyển sang kiểm tra điều kiện 2 bên dưới.
+                              Để trống nếu không muốn dùng điều kiện này.
+                            </p>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    {/* Điều kiện 2: Các thông số khác */}
+                    <div className="mb-6 p-4 border border-blue-500/30 rounded-lg bg-blue-500/5">
+                      <h4 className="text-sm font-semibold mb-3 text-blue-500">Điều kiện 2: Volume, Txns, và các thông số khác</h4>
+                      <p className="text-xs text-muted-foreground mb-4">
+                        Nếu điều kiện 1 pass (hoặc không thiết lập), bot sẽ kiểm tra các điều kiện này
+                      </p>
+                      <FormField
+                        control={form.control}
+                        name="buyRules"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <RuleBuilder 
+                                rules={field.value}
+                                onChange={field.onChange}
+                                data-testid="rule-builder-buy"
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
                   </CardContent>
                 </Card>
               )}

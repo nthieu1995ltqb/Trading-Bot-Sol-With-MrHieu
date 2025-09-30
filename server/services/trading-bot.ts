@@ -4,6 +4,7 @@ import { TradingBot, TradingRule, DexScreenerTokenData } from "@shared/schema";
 
 export class TradingBotService {
   private pollingIntervals = new Map<string, NodeJS.Timeout>();
+  private previousPrices = new Map<string, number>(); // Track previous prices for price drop calculation
 
   async startBot(botId: string): Promise<boolean> {
     const bot = await storage.getBot(botId);
@@ -27,6 +28,9 @@ export class TradingBotService {
       clearInterval(interval);
       this.pollingIntervals.delete(botId);
       
+      // Cleanup price tracking state
+      this.previousPrices.delete(botId);
+      
       await storage.updateBot(botId, { isActive: false });
       console.log(`Stopped trading bot ${botId}`);
       return true;
@@ -36,26 +40,34 @@ export class TradingBotService {
 
   async processBotCycle(bot: TradingBot): Promise<void> {
     try {
+      // Refetch latest bot state from database to avoid stale data
+      const latestBot = await storage.getBot(bot.id);
+      if (!latestBot || !latestBot.isActive) {
+        console.log(`Bot ${bot.id} is no longer active, stopping cycle`);
+        this.stopBot(bot.id);
+        return;
+      }
+
       // Get current token data
-      const tokenData = await dexScreenerService.getTokenPair(bot.chainId, bot.pairId);
+      const tokenData = await dexScreenerService.getTokenPair(latestBot.chainId, latestBot.pairId);
       if (!tokenData) {
-        console.error(`No token data available for bot ${bot.id}`);
+        console.error(`No token data available for bot ${latestBot.id}`);
         return;
       }
 
       const currentPrice = parseFloat(tokenData.priceUsd);
       
-      switch (bot.status) {
+      switch (latestBot.status) {
         case "WAITING_FOR_ENTRY":
-          await this.checkEntryConditions(bot, tokenData);
+          await this.checkEntryConditions(latestBot, tokenData);
           break;
           
         case "ENTERED":
         case "DCA_1":
         case "DCA_2":
         case "DCA_3":
-          await this.checkDcaConditions(bot, tokenData);
-          await this.checkExitConditions(bot, tokenData);
+          await this.checkDcaConditions(latestBot, tokenData);
+          await this.checkExitConditions(latestBot, tokenData);
           break;
       }
     } catch (error) {
@@ -64,12 +76,43 @@ export class TradingBotService {
   }
 
   private async checkEntryConditions(bot: TradingBot, tokenData: DexScreenerTokenData): Promise<void> {
+    const currentPrice = parseFloat(tokenData.priceUsd);
     const buyRules = bot.buyRules as TradingRule[];
     
+    // Điều kiện 1: Kiểm tra % giảm giá (nếu được thiết lập)
+    if (bot.priceDropTriggerPercent) {
+      const previousPrice = this.previousPrices.get(bot.id);
+      
+      // Chu kỳ đầu tiên: lưu giá làm baseline và return (không kiểm tra điều kiện 2)
+      if (previousPrice === undefined) {
+        this.previousPrices.set(bot.id, currentPrice);
+        console.log(`Bot ${bot.id} initialized baseline price at $${currentPrice}`);
+        return;
+      }
+      
+      const priceDropPercent = ((previousPrice - currentPrice) / previousPrice) * 100;
+      
+      // Nếu giá chưa giảm đủ % được thiết lập, cập nhật giá và return
+      if (priceDropPercent < parseFloat(bot.priceDropTriggerPercent)) {
+        this.previousPrices.set(bot.id, currentPrice);
+        return;
+      }
+      
+      // Giá đã giảm đủ %, tiếp tục kiểm tra điều kiện 2
+      console.log(`Bot ${bot.id} price dropped ${priceDropPercent.toFixed(2)}% (required: ${bot.priceDropTriggerPercent}%), checking other conditions...`);
+      
+      // Cập nhật giá hiện tại để so sánh chu kỳ tiếp theo
+      this.previousPrices.set(bot.id, currentPrice);
+    }
+    
+    // Điều kiện 2: Kiểm tra các điều kiện khác (volume, txns, etc.)
     if (this.evaluateRules(buyRules, tokenData)) {
       await this.executeBuy(bot, tokenData, "BUY");
       await storage.updateBot(bot.id, { status: "ENTERED" });
       console.log(`Bot ${bot.id} entered position at $${tokenData.priceUsd}`);
+      
+      // Reset previous price sau khi mua
+      this.previousPrices.delete(bot.id);
     }
   }
 

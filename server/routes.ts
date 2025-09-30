@@ -150,6 +150,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       TradingRulesSchema.parse(botData.buyRules);
       TradingRulesSchema.parse(botData.dcaRules);
       
+      // Validate and coerce priceDropTriggerPercent
+      if (botData.priceDropTriggerPercent !== undefined && botData.priceDropTriggerPercent !== null && botData.priceDropTriggerPercent !== "") {
+        const dropPercent = parseFloat(botData.priceDropTriggerPercent as string);
+        if (isNaN(dropPercent) || dropPercent <= 0 || dropPercent > 100) {
+          return res.status(400).json({ 
+            error: 'priceDropTriggerPercent must be a number between 0.1 and 100' 
+          });
+        }
+        // Coerce to string with proper format
+        botData.priceDropTriggerPercent = dropPercent.toString();
+      } else {
+        // Treat empty string or null as undefined
+        botData.priceDropTriggerPercent = undefined;
+      }
+      
       // Use demo user for now
       const userId = await getDemoUserId();
       
@@ -206,6 +221,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       const updates = req.body;
+      
+      // Validate and coerce priceDropTriggerPercent if present in updates
+      if ('priceDropTriggerPercent' in updates) {
+        if (updates.priceDropTriggerPercent !== undefined && updates.priceDropTriggerPercent !== null && updates.priceDropTriggerPercent !== "") {
+          const dropPercent = parseFloat(updates.priceDropTriggerPercent as string);
+          if (isNaN(dropPercent) || dropPercent <= 0 || dropPercent > 100) {
+            return res.status(400).json({ 
+              error: 'priceDropTriggerPercent must be a number between 0.1 and 100' 
+            });
+          }
+          updates.priceDropTriggerPercent = dropPercent.toString();
+        } else {
+          updates.priceDropTriggerPercent = undefined;
+        }
+      }
       
       const bot = await storage.updateBot(id, updates);
       
