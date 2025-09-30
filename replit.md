@@ -21,9 +21,23 @@ The project uses PostgreSQL, managed by Drizzle ORM, for persistent data storage
 
 ### System Design Choices
 - **UI/UX:** Dark theme with sophisticated color palette, collapsible trade history for improved readability, and real-time updates via WebSockets.
-- **Trading Logic:** State-machine driven bot lifecycle, two-tier entry conditions (price drop + rules), and a sophisticated auto-DCA feature based on exponential multipliers for progressive price drops and order amounts.
+- **Trading Logic:** State-machine driven bot lifecycle, two-tier entry conditions (price drop + rules), and a sophisticated auto-DCA feature based on exponential multipliers for progressive price drops and order amounts. Trading cycle management allows single-run, unlimited, or custom cycle counts with automatic bot completion after reaching target cycles.
 - **Scalability:** WebSocket for real-time updates, server-side caching of DexScreener data, and efficient database indexing.
 - **Internationalization:** Vietnamese language interface.
+
+## Key Features
+
+### Trading Cycle Management
+The bot supports flexible cycle configuration in the risk management section (Step 4):
+- **Single Cycle:** Bot runs once and stops after hitting take profit or stop loss
+- **Unlimited Cycles:** Bot continuously restarts after each TP/SL, running indefinitely until manually stopped
+- **Custom Cycles:** User defines specific number of cycles (e.g., 3, 5, 10) before automatic completion
+
+**How it works:**
+- One cycle = from bot start until take profit OR stop loss is triggered
+- Backend automatically tracks `currentCycle` and compares with `maxRestartCycles`
+- When TP/SL hits: bot saves completion history, checks cycle count, then either restarts or completes
+- Fields: `autoRestart` (boolean), `maxRestartCycles` (integer, 999999 = unlimited), `currentCycle` (tracks progress)
 
 ## External Dependencies
 
