@@ -39,6 +39,21 @@ The bot supports flexible cycle configuration in the risk management section (St
 - When TP/SL hits: bot saves completion history, checks cycle count, then either restarts or completes
 - Fields: `autoRestart` (boolean), `maxRestartCycles` (integer, 999999 = unlimited), `currentCycle` (tracks progress)
 
+### Bot Detail Modal (September 30, 2025)
+Comprehensive bot analytics modal accessible from both dashboard and sidebar, providing detailed performance metrics and cycle history:
+
+**Features:**
+- **Current Statistics:** PNL% to current time, total invested USDT, current cycle progress (X/Y or X/∞), DCA count in current cycle (X/Y)
+- **Price Information:** Current token price, average entry price, total tokens held
+- **Time Tracking:** Creation timestamp (dd-MM-yyyy HH:mm:ss format), multi-unit running time ("X ngày Y giờ Z phút")
+- **Cycle History:** Paginated table (10 cycles per page) showing per-cycle performance with entry price, DCA prices, and completion PNL%
+
+**Technical Implementation:**
+- API Endpoint: `GET /api/bots/:id/details?page={page}` aggregates trade data by `cycleNumber`
+- Database: `trade_history.cycleNumber` field (default: 1) automatically populated from `bot.currentCycle`
+- Frontend: BotDetailModal component with TanStack Query, automatic page reset on bot change
+- Integration: Opens from dashboard "Chi tiết" buttons or sidebar bot card clicks
+
 ## External Dependencies
 
 - **DexScreener API:** Used for fetching real-time token pair data (price, volume, transactions, liquidity).
