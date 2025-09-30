@@ -694,50 +694,97 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                   <h3 className="text-lg font-semibold mb-4">Quản lý rủi ro</h3>
                   
                   <div className="space-y-4">
-                    <FormField
-                      control={form.control}
-                      name="autoRestart"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                          <FormControl>
-                            <Checkbox
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                              data-testid="checkbox-auto-restart"
+                    <div className="space-y-3">
+                      <label className="text-sm font-medium">Chu kì giao dịch</label>
+                      <p className="text-xs text-muted-foreground">
+                        1 chu kì kết thúc khi lệnh chốt lời hoặc cắt lỗ được thực hiện
+                      </p>
+                      
+                      <div className="space-y-3">
+                        <div className="flex items-center space-x-2">
+                          <input
+                            type="radio"
+                            id="cycle-single"
+                            name="cycleMode"
+                            checked={!form.watch("autoRestart")}
+                            onChange={() => {
+                              form.setValue("autoRestart", false);
+                              form.setValue("maxRestartCycles", 1);
+                            }}
+                            data-testid="radio-cycle-single"
+                            className="h-4 w-4"
+                          />
+                          <label htmlFor="cycle-single" className="text-sm cursor-pointer">
+                            1 chu kì (dừng sau khi chốt lời/cắt lỗ)
+                          </label>
+                        </div>
+                        
+                        <div className="flex items-center space-x-2">
+                          <input
+                            type="radio"
+                            id="cycle-unlimited"
+                            name="cycleMode"
+                            checked={form.watch("autoRestart") && (!form.watch("maxRestartCycles") || form.watch("maxRestartCycles") === 999999)}
+                            onChange={() => {
+                              form.setValue("autoRestart", true);
+                              form.setValue("maxRestartCycles", 999999);
+                            }}
+                            data-testid="radio-cycle-unlimited"
+                            className="h-4 w-4"
+                          />
+                          <label htmlFor="cycle-unlimited" className="text-sm cursor-pointer">
+                            Vô hạn (chạy liên tục)
+                          </label>
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <div className="flex items-center space-x-2">
+                            <input
+                              type="radio"
+                              id="cycle-custom"
+                              name="cycleMode"
+                              checked={form.watch("autoRestart") && !!form.watch("maxRestartCycles") && form.watch("maxRestartCycles") !== 999999}
+                              onChange={() => {
+                                form.setValue("autoRestart", true);
+                                form.setValue("maxRestartCycles", 3);
+                              }}
+                              data-testid="radio-cycle-custom"
+                              className="h-4 w-4"
                             />
-                          </FormControl>
-                          <div className="space-y-1 leading-none">
-                            <FormLabel>Tự động khởi động lại sau khi hoàn thành</FormLabel>
+                            <label htmlFor="cycle-custom" className="text-sm cursor-pointer">
+                              Tùy chỉnh số chu kì
+                            </label>
                           </div>
-                        </FormItem>
-                      )}
-                    />
-
-                    {form.watch("autoRestart") && (
-                      <FormField
-                        control={form.control}
-                        name="maxRestartCycles"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Số chu kỳ tối đa</FormLabel>
-                            <FormControl>
-                              <Input
-                                type="number"
-                                min="1"
-                                placeholder="VD: 3"
-                                value={field.value || 1}
-                                onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
-                                data-testid="input-max-restart-cycles"
-                              />
-                            </FormControl>
-                            <p className="text-sm text-muted-foreground">
-                              Bot sẽ tự động khởi động lại tối đa {field.value || 1} lần sau khi chốt lời/cắt lỗ
-                            </p>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    )}
+                          
+                          {form.watch("autoRestart") && !!form.watch("maxRestartCycles") && form.watch("maxRestartCycles") !== 999999 && (
+                            <FormField
+                              control={form.control}
+                              name="maxRestartCycles"
+                              render={({ field }) => (
+                                <FormItem className="ml-6">
+                                  <FormControl>
+                                    <Input
+                                      type="number"
+                                      min="1"
+                                      max="100"
+                                      placeholder="Nhập số chu kì"
+                                      value={field.value === 999999 ? 1 : field.value || 1}
+                                      onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
+                                      data-testid="input-max-cycles"
+                                      className="w-32"
+                                    />
+                                  </FormControl>
+                                  <p className="text-xs text-muted-foreground">
+                                    Bot sẽ chạy {field.value === 999999 ? 1 : field.value || 1} chu kì rồi tự động hoàn tất
+                                  </p>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
