@@ -458,6 +458,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             cyclePnl = ((sellValue - totalInvested) / totalInvested) * 100;
           }
           
+          // Check if this is the current running cycle
+          const isCurrentCycle = cycleNum === currentCycle;
+          const hasCompleteEvent = cycleTrades.some(t => t.eventType === 'COMPLETE');
+          
           return {
             cycleNumber: cycleNum,
             entryPrice: entryPrice || null,
@@ -465,7 +469,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             dcaCount: dcaPrices.length,
             totalInvested,
             pnlPercent: cyclePnl,
-            isCompleted: !!sellEvent,
+            isCompleted: hasCompleteEvent,
+            isCurrentCycle,
+            status: isCurrentCycle && !hasCompleteEvent ? 'running' : 'completed',
             timestamp: buyEvents[0]?.timestamp || null,
           };
         })

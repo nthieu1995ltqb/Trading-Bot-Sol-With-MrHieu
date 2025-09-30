@@ -32,6 +32,8 @@ interface BotDetails {
     totalInvested: number;
     pnlPercent: number;
     isCompleted: boolean;
+    isCurrentCycle: boolean;
+    status: 'running' | 'completed';
     timestamp: string | null;
   }>;
   pagination: {
@@ -60,6 +62,7 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
       return response.json();
     },
     enabled: !!botId,
+    refetchInterval: 3000, // Auto-refresh every 3 seconds for real-time updates
   });
 
   if (!botId) return null;
@@ -238,8 +241,11 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                                 )}
                               </td>
                               <td className="py-3 px-2 text-center">
-                                <Badge variant={cycle.isCompleted ? "default" : "secondary"}>
-                                  {cycle.isCompleted ? "Hoàn tất" : "Đang chạy"}
+                                <Badge 
+                                  variant={cycle.status === 'completed' ? "default" : "secondary"}
+                                  className={cycle.status === 'running' ? "bg-blue-500 hover:bg-blue-600" : ""}
+                                >
+                                  {cycle.status === 'completed' ? "Hoàn tất" : "Đang chạy"}
                                 </Badge>
                               </td>
                             </tr>
