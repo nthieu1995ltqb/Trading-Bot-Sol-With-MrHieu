@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, decimal, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, decimal, integer, boolean, timestamp, jsonb, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -11,7 +11,7 @@ export const users = pgTable("users", {
 
 export const tradingBots = pgTable("trading_bots", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").references(() => users.id),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
   name: text("name").notNull(),
   chainId: text("chain_id").notNull(),
   pairId: text("pair_id").notNull(),
@@ -29,22 +29,28 @@ export const tradingBots = pgTable("trading_bots", {
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => ({
+  userIdIdx: index("trading_bots_user_id_idx").on(table.userId),
+  isActiveIdx: index("trading_bots_is_active_idx").on(table.isActive),
+}));
 
 export const tradeHistory = pgTable("trade_history", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  botId: varchar("bot_id").references(() => tradingBots.id),
+  botId: varchar("bot_id").notNull().references(() => tradingBots.id, { onDelete: 'cascade' }),
   eventType: text("event_type").notNull(), // BUY, DCA, SELL
   priceUsd: decimal("price_usd", { precision: 18, scale: 8 }).notNull(),
   tokenQuantity: decimal("token_quantity", { precision: 18, scale: 8 }).notNull(),
   usdtSpent: decimal("usdt_spent", { precision: 18, scale: 8 }).notNull(),
   txHash: text("tx_hash"),
   timestamp: timestamp("timestamp").defaultNow(),
-});
+}, (table) => ({
+  botIdIdx: index("trade_history_bot_id_idx").on(table.botId),
+  timestampIdx: index("trade_history_timestamp_idx").on(table.timestamp),
+}));
 
 export const demoWallets = pgTable("demo_wallets", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").references(() => users.id),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
   usdtBalance: decimal("usdt_balance", { precision: 18, scale: 8 }).default("10000"),
   solBalance: decimal("sol_balance", { precision: 18, scale: 8 }).default("100"),
   usdcBalance: decimal("usdc_balance", { precision: 18, scale: 8 }).default("5000"),

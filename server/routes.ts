@@ -9,6 +9,20 @@ import { insertBotSchema, TradingRulesSchema } from "@shared/schema";
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
 
+  // Ensure database is initialized before handling requests
+  if ('ensureInitialized' in storage) {
+    await (storage as any).ensureInitialized();
+  }
+
+  // Helper function to get demo user ID
+  const getDemoUserId = async (): Promise<string> => {
+    const demoUser = await storage.getUserByUsername("demo");
+    if (!demoUser) {
+      throw new Error("Demo user not found");
+    }
+    return demoUser.id;
+  };
+
   // WebSocket server for real-time updates
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
   
@@ -77,7 +91,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       TradingRulesSchema.parse(botData.dcaRules);
       
       // Use demo user for now
-      const userId = "demo-user-1";
+      const userId = await getDemoUserId();
       
       const bot = await storage.createBot({
         ...botData,
@@ -103,7 +117,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/bots', async (req, res) => {
     try {
-      const userId = "demo-user-1"; // Use demo user
+      const userId = await getDemoUserId(); // Use demo user
       const bots = await storage.getBotsByUser(userId);
       res.json(bots);
     } catch (error) {
@@ -223,7 +237,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Demo wallet routes
   app.get('/api/wallet/demo', async (req, res) => {
     try {
-      const userId = "demo-user-1"; // Use demo user
+      const userId = await getDemoUserId(); // Use demo user
       const wallet = await storage.getDemoWallet(userId);
       
       if (!wallet) {
@@ -239,7 +253,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put('/api/wallet/demo', async (req, res) => {
     try {
-      const userId = "demo-user-1"; // Use demo user
+      const userId = await getDemoUserId(); // Use demo user
       const updates = req.body;
       
       const wallet = await storage.updateDemoWallet(userId, updates);

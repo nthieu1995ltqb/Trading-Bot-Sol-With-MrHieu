@@ -1,5 +1,8 @@
-import { type User, type InsertUser, type TradingBot, type InsertBot, type TradeEvent, type InsertTrade, type DemoWallet, type InsertDemoWallet } from "@shared/schema";
+import { type User, type InsertUser, type TradingBot, type InsertBot, type TradeEvent, type InsertTrade, type DemoWallet, type InsertDemoWallet, users, tradingBots, tradeHistory, demoWallets } from "@shared/schema";
 import { randomUUID } from "crypto";
+import { drizzle } from "drizzle-orm/neon-http";
+import { neon } from "@neondatabase/serverless";
+import { eq, and } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -120,10 +123,13 @@ export class MemStorage implements IStorage {
 
   async createTradeEvent(trade: InsertTrade): Promise<TradeEvent> {
     const id = randomUUID();
+    if (!trade.botId) {
+      throw new Error("botId is required for trade event");
+    }
     const tradeEvent: TradeEvent = {
       ...trade,
       id,
-      botId: trade.botId || null,
+      botId: trade.botId,
       txHash: trade.txHash || null,
       timestamp: new Date(),
     };
@@ -165,4 +171,130 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+// PostgreSQL Database Storage Implementation
+export class DbStorage implements IStorage {
+  private db;
+  private initPromise: Promise<void>;
+
+  constructor() {
+    const sql = neon(process.env.DATABASE_URL!);
+    this.db = drizzle(sql);
+    this.initPromise = this.initializeDefaultUser();
+  }
+
+  private async initializeDefaultUser(): Promise<void> {
+    try {
+      const existing = await this.getUserByUsername("demo");
+      if (!existing) {
+        const demoUser = await this.createUser({
+          username: "demo",
+          password: "demo123",
+        });
+        
+        // Create demo wallet for demo user
+        await this.createDemoWallet({
+          userId: demoUser.id,
+          usdtBalance: "10000",
+          solBalance: "100",
+          usdcBalance: "5000",
+          btcBalance: "0.1",
+        });
+        console.log("Created default demo user and wallet");
+      }
+    } catch (error) {
+      console.error("Error initializing default user:", error);
+    }
+  }
+
+  async ensureInitialized(): Promise<void> {
+    await this.initPromise;
+  }
+
+  async getUser(id: string): Promise<User | undefined> {
+    const result = await this.db.select().from(users).where(eq(users.id, id));
+    return result[0];
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const result = await this.db.select().from(users).where(eq(users.username, username));
+    return result[0];
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const result = await this.db.insert(users).values(insertUser).returning();
+    return result[0];
+  }
+
+  async createBot(botData: InsertBot & { userId: string }): Promise<TradingBot> {
+    const result = await this.db.insert(tradingBots).values({
+      ...botData,
+      isActive: botData.isActive ?? true,
+    }).returning();
+    return result[0];
+  }
+
+  async getBotsByUser(userId: string): Promise<TradingBot[]> {
+    return await this.db.select().from(tradingBots).where(eq(tradingBots.userId, userId));
+  }
+
+  async getBot(id: string): Promise<TradingBot | undefined> {
+    const result = await this.db.select().from(tradingBots).where(eq(tradingBots.id, id));
+    return result[0];
+  }
+
+  async updateBot(id: string, updates: Partial<TradingBot>): Promise<TradingBot | undefined> {
+    const result = await this.db
+      .update(tradingBots)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(tradingBots.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteBot(id: string): Promise<boolean> {
+    const result = await this.db.delete(tradingBots).where(eq(tradingBots.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getActiveBots(): Promise<TradingBot[]> {
+    return await this.db.select().from(tradingBots).where(eq(tradingBots.isActive, true));
+  }
+
+  async createTradeEvent(trade: InsertTrade): Promise<TradeEvent> {
+    const result = await this.db.insert(tradeHistory).values(trade).returning();
+    return result[0];
+  }
+
+  async getTradeHistory(botId: string): Promise<TradeEvent[]> {
+    const { desc } = await import('drizzle-orm');
+    return await this.db
+      .select()
+      .from(tradeHistory)
+      .where(eq(tradeHistory.botId, botId))
+      .orderBy(desc(tradeHistory.timestamp));
+  }
+
+  async getDemoWallet(userId: string): Promise<DemoWallet | undefined> {
+    const result = await this.db.select().from(demoWallets).where(eq(demoWallets.userId, userId));
+    return result[0];
+  }
+
+  async createDemoWallet(walletData: InsertDemoWallet & { userId: string }): Promise<DemoWallet> {
+    const result = await this.db.insert(demoWallets).values(walletData).returning();
+    return result[0];
+  }
+
+  async updateDemoWallet(userId: string, updates: Partial<DemoWallet>): Promise<DemoWallet | undefined> {
+    const result = await this.db
+      .update(demoWallets)
+      .set(updates)
+      .where(eq(demoWallets.userId, userId))
+      .returning();
+    return result[0];
+  }
+}
+
+// Use DbStorage instead of MemStorage for production
+export const storage = process.env.NODE_ENV === 'production' || process.env.DATABASE_URL 
+  ? new DbStorage()
+  : new MemStorage();
