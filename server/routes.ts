@@ -144,7 +144,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Trading bot routes
   app.post('/api/bots', async (req, res) => {
     try {
+      console.log('[DEBUG] POST /api/bots received payload:', JSON.stringify(req.body, null, 2));
       const botData = insertBotSchema.parse(req.body);
+      console.log('[DEBUG] Parsed bot data:', JSON.stringify(botData, null, 2));
       
       // Validate trading rules
       TradingRulesSchema.parse(botData.buyRules);

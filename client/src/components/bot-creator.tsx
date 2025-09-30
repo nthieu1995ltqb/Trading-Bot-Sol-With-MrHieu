@@ -95,6 +95,9 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
   });
 
   const onSubmit = (data: CreateBotForm) => {
+    console.log('[DEBUG] Form submitted with data:', data);
+    console.log('[DEBUG] takeProfitPercent:', data.takeProfitPercent);
+    console.log('[DEBUG] stopLossPercent:', data.stopLossPercent);
     createBotMutation.mutate(data);
   };
 
@@ -396,7 +399,10 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                                 min="1"
                                 max="1000"
                                 data-testid="input-take-profit"
-                                {...field}
+                                value={field.value}
+                                onChange={(e) => field.onChange(e.target.value)}
+                                onBlur={field.onBlur}
+                                name={field.name}
                               />
                             </FormControl>
                             <FormMessage />
@@ -417,7 +423,10 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                                 min="1"
                                 max="100"
                                 data-testid="input-stop-loss"
-                                {...field}
+                                value={field.value}
+                                onChange={(e) => field.onChange(e.target.value)}
+                                onBlur={field.onBlur}
+                                name={field.name}
                               />
                             </FormControl>
                             <FormMessage />
