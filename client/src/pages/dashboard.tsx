@@ -245,6 +245,12 @@ export default function Dashboard() {
                               <span className="text-muted-foreground">Chế độ:</span>
                               <span>{bot.isDemo ? "DEMO" : "Thực chiến"}</span>
                             </div>
+                            <div className="flex justify-between text-sm" data-testid={`text-bot-cycle-${bot.id}`}>
+                              <span className="text-muted-foreground">Chu kì:</span>
+                              <span>
+                                {bot.currentCycle ?? 1}/{bot.maxRestartCycles === 999999 ? "∞" : (bot.maxRestartCycles ?? 1)}
+                              </span>
+                            </div>
                           </div>
                           
                           <div className="space-y-2">
