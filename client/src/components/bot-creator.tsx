@@ -34,9 +34,55 @@ const createBotSchema = z.object({
   }),
   buyRules: TradingRulesSchema,
   dcaRules: TradingRulesSchema,
+  dcaMode: z.enum(["manual", "auto"]),
+  dcaBaseDropPercent: z.string().optional().refine((val) => {
+    if (!val || val === "") return true;
+    const num = parseFloat(val);
+    return !isNaN(num) && num >= 0.5 && num <= 90;
+  }, {
+    message: "% giảm giá DCA phải từ 0.5 đến 90"
+  }),
+  dcaPriceStepMultiplier: z.string().optional().refine((val) => {
+    if (!val || val === "") return true;
+    const num = parseFloat(val);
+    return !isNaN(num) && num >= 0.1 && num <= 2;
+  }, {
+    message: "Hệ số bước giá phải từ 0.1 đến 2"
+  }),
+  dcaMoneyMultiplier: z.string().optional().refine((val) => {
+    if (!val || val === "") return true;
+    const num = parseFloat(val);
+    return !isNaN(num) && num >= 1 && num <= 10;
+  }, {
+    message: "Hệ số nhân tiền phải từ 1 đến 10"
+  }),
   isDemo: z.boolean(),
   autoRestart: z.boolean(),
   maxRestartCycles: z.number().int().min(1).optional(),
+}).superRefine((data, ctx) => {
+  if (data.dcaMode === "auto") {
+    if (!data.dcaBaseDropPercent || data.dcaBaseDropPercent === "") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Vui lòng nhập % giảm giá DCA lần 1",
+        path: ["dcaBaseDropPercent"],
+      });
+    }
+    if (!data.dcaPriceStepMultiplier || data.dcaPriceStepMultiplier === "") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Vui lòng nhập hệ số bước giá",
+        path: ["dcaPriceStepMultiplier"],
+      });
+    }
+    if (!data.dcaMoneyMultiplier || data.dcaMoneyMultiplier === "") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Vui lòng nhập hệ số nhân tiền",
+        path: ["dcaMoneyMultiplier"],
+      });
+    }
+  }
 });
 
 type CreateBotForm = z.infer<typeof createBotSchema>;
@@ -67,6 +113,10 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
       priceDropTriggerPercent: "",
       buyRules: [],
       dcaRules: [],
+      dcaMode: "manual",
+      dcaBaseDropPercent: "",
+      dcaPriceStepMultiplier: "",
+      dcaMoneyMultiplier: "",
       isDemo: isDemo,
       autoRestart: false,
       maxRestartCycles: 1,
@@ -323,6 +373,36 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                       Thiết lập điều kiện để bot tiếp tục mua thêm khi giá giảm
                     </p>
                     
+                    {/* DCA Mode Toggle */}
+                    <div className="mb-6">
+                      <FormField
+                        control={form.control}
+                        name="dcaMode"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Chế độ DCA</FormLabel>
+                            <Select value={field.value} onValueChange={field.onChange}>
+                              <FormControl>
+                                <SelectTrigger data-testid="select-dca-mode">
+                                  <SelectValue placeholder="Chọn chế độ DCA" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="manual">Thủ công</SelectItem>
+                                <SelectItem value="auto">Tự động (Hệ số nhân)</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {field.value === "manual" 
+                                ? "Tự nhập điều kiện DCA chi tiết" 
+                                : "Sử dụng hệ số nhân để tự động tính toán các lần DCA"}
+                            </p>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                       <FormField
                         control={form.control}
@@ -350,7 +430,11 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                         name="dcaAmount"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Số tiền mỗi lần DCA (USDT)</FormLabel>
+                            <FormLabel>
+                              {form.watch("dcaMode") === "auto" 
+                                ? "Số tiền DCA cơ sở (USDT)" 
+                                : "Số tiền mỗi lần DCA (USDT)"}
+                            </FormLabel>
                             <FormControl>
                               <Input
                                 type="number"
@@ -359,28 +443,127 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                                 {...field}
                               />
                             </FormControl>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {form.watch("dcaMode") === "auto" && "Số tiền này sẽ được nhân với hệ số để tính các lần DCA tiếp theo"}
+                            </p>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
                     </div>
 
-                    <FormField
-                      control={form.control}
-                      name="dcaRules"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <RuleBuilder 
-                              rules={field.value}
-                              onChange={field.onChange}
-                              data-testid="rule-builder-dca"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    {/* Auto Mode Inputs */}
+                    {form.watch("dcaMode") === "auto" && (
+                      <div className="border rounded-lg p-4 mb-6 bg-blue-500/5">
+                        <h4 className="text-sm font-semibold mb-4 text-blue-500">Cấu hình hệ số tự động</h4>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <FormField
+                            control={form.control}
+                            name="dcaBaseDropPercent"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>% giảm giá DCA lần 1</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    type="number"
+                                    step="0.1"
+                                    min="0.5"
+                                    max="90"
+                                    placeholder="Ví dụ: 5"
+                                    data-testid="input-dca-base-drop"
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  Giá giảm bao nhiêu % thì DCA lần 1
+                                </p>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="dcaPriceStepMultiplier"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Hệ số bước giá</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    min="0.1"
+                                    max="2"
+                                    placeholder="Ví dụ: 0.9"
+                                    data-testid="input-price-step-multiplier"
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  Nhân với % giảm trước đó (0.9 = giảm thêm 10%)
+                                </p>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="dcaMoneyMultiplier"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Hệ số nhân tiền</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    type="number"
+                                    step="0.1"
+                                    min="1"
+                                    max="10"
+                                    placeholder="Ví dụ: 2"
+                                    data-testid="input-money-multiplier"
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  Số tiền DCA mỗi lần nhân với hệ số này
+                                </p>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+
+                        {/* Preview Table */}
+                        <DCAPreviewTable
+                          baseDrop={parseFloat(form.watch("dcaBaseDropPercent") || "0")}
+                          priceStepMultiplier={parseFloat(form.watch("dcaPriceStepMultiplier") || "1")}
+                          moneyMultiplier={parseFloat(form.watch("dcaMoneyMultiplier") || "1")}
+                          baseAmount={parseFloat(form.watch("dcaAmount") || "0")}
+                          maxCount={form.watch("maxDcaCount")}
+                        />
+                      </div>
+                    )}
+
+                    {/* Manual Mode - Rule Builder */}
+                    {form.watch("dcaMode") === "manual" && (
+                      <FormField
+                        control={form.control}
+                        name="dcaRules"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <RuleBuilder 
+                                rules={field.value}
+                                onChange={field.onChange}
+                                data-testid="rule-builder-dca"
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
                   </CardContent>
                 </Card>
               )}
@@ -474,11 +657,31 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                     <div className="bg-secondary rounded-lg p-3">
                       <p className="text-sm text-muted-foreground">Tổng vốn tối đa</p>
                       <p className="text-lg font-semibold" data-testid="text-total-capital">
-                        {(parseFloat(form.watch("initialInvestment") || "0") + 
-                          parseFloat(form.watch("dcaAmount") || "0") * form.watch("maxDcaCount")).toFixed(2)} USDT
+                        {(() => {
+                          const initial = parseFloat(form.watch("initialInvestment") || "0");
+                          const dcaMode = form.watch("dcaMode");
+                          const dcaAmount = parseFloat(form.watch("dcaAmount") || "0");
+                          const maxCount = form.watch("maxDcaCount");
+                          
+                          if (dcaMode === "auto") {
+                            const moneyMultiplier = parseFloat(form.watch("dcaMoneyMultiplier") || "1");
+                            let total = initial;
+                            let currentAmount = dcaAmount;
+                            
+                            for (let i = 0; i < maxCount; i++) {
+                              total += currentAmount;
+                              currentAmount *= moneyMultiplier;
+                            }
+                            
+                            return total.toFixed(2);
+                          }
+                          
+                          return (initial + dcaAmount * maxCount).toFixed(2);
+                        })()} USDT
                       </p>
                       <p className="text-xs text-muted-foreground">
                         Mua đầu + {form.watch("maxDcaCount")} lần DCA
+                        {form.watch("dcaMode") === "auto" && " (tự động tăng dần)"}
                       </p>
                     </div>
                   </div>
@@ -629,6 +832,93 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
           </Card>
         </div>
       )}
+    </div>
+  );
+}
+
+// DCA Preview Table Component
+interface DCAPreviewTableProps {
+  baseDrop: number;
+  priceStepMultiplier: number;
+  moneyMultiplier: number;
+  baseAmount: number;
+  maxCount: number;
+}
+
+function DCAPreviewTable({ baseDrop, priceStepMultiplier, moneyMultiplier, baseAmount, maxCount }: DCAPreviewTableProps) {
+  if (!baseDrop || !priceStepMultiplier || !moneyMultiplier || !baseAmount || !maxCount) {
+    return (
+      <div className="mt-4 p-4 bg-secondary/50 rounded-lg text-center text-sm text-muted-foreground">
+        Nhập đầy đủ thông tin để xem bảng tính toán DCA
+      </div>
+    );
+  }
+
+  const dcaLevels = [];
+  let cumulativeAmount = 0;
+
+  for (let i = 0; i < maxCount; i++) {
+    // Calculate drop threshold for this DCA level (from last buy)
+    const dropFromLastBuy = baseDrop * Math.pow(priceStepMultiplier, i);
+    
+    // Calculate order amount for this DCA level
+    const orderAmount = baseAmount * Math.pow(moneyMultiplier, i);
+    
+    cumulativeAmount += orderAmount;
+
+    dcaLevels.push({
+      level: i + 1,
+      dropFromLastBuy: dropFromLastBuy,
+      orderAmount: orderAmount,
+      cumulativeAmount: cumulativeAmount,
+    });
+  }
+
+  return (
+    <div className="mt-6">
+      <h5 className="text-sm font-semibold mb-3">Bảng tính toán DCA tự động</h5>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr className="border-b">
+              <th className="text-left py-2 px-3 font-semibold">Lần</th>
+              <th className="text-right py-2 px-3 font-semibold">Giảm từ lần mua trước (%)</th>
+              <th className="text-right py-2 px-3 font-semibold">Số tiền lệnh ($)</th>
+              <th className="text-right py-2 px-3 font-semibold">Tổng vốn ($)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {dcaLevels.map((level) => (
+              <tr key={level.level} className="border-b hover:bg-secondary/30" data-testid={`dca-level-${level.level}`}>
+                <td className="py-2 px-3 font-medium">DCA {level.level}</td>
+                <td className="py-2 px-3 text-right text-red-500 font-semibold">
+                  {level.dropFromLastBuy.toFixed(2)}%
+                </td>
+                <td className="py-2 px-3 text-right text-blue-500 font-medium">
+                  ${level.orderAmount.toFixed(2)}
+                </td>
+                <td className="py-2 px-3 text-right text-green-500 font-semibold">
+                  ${level.cumulativeAmount.toFixed(2)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="font-bold bg-secondary/50">
+              <td colSpan={2} className="py-2 px-3 text-left">
+                Tổng cộng
+              </td>
+              <td className="py-2 px-3 text-right"></td>
+              <td className="py-2 px-3 text-right text-green-600" data-testid="total-dca-capital">
+                ${dcaLevels[dcaLevels.length - 1]?.cumulativeAmount.toFixed(2) || "0.00"}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="text-xs text-muted-foreground mt-3">
+        * Bảng trên chỉ mang tính chất tham khảo. Giá thực tế sẽ được tính dựa trên giá mua ban đầu.
+      </p>
     </div>
   );
 }

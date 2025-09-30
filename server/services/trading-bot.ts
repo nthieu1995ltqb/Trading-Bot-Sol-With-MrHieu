@@ -132,15 +132,80 @@ export class TradingBotService {
   }
 
   private async checkDcaConditions(bot: TradingBot, tokenData: DexScreenerTokenData): Promise<void> {
-    const dcaRules = bot.dcaRules as TradingRule[];
     const currentDcaCount = this.getCurrentDcaCount(bot.status);
     const maxDca = bot.maxDcaCount || 3;
     
-    if (currentDcaCount < maxDca && this.evaluateRules(dcaRules, tokenData)) {
-      await this.executeBuy(bot, tokenData, "DCA");
+    if (currentDcaCount >= maxDca) {
+      return; // Max DCA reached
+    }
+    
+    // Check DCA mode
+    const dcaMode = bot.dcaMode || "manual";
+    
+    if (dcaMode === "auto") {
+      await this.checkAutoDcaConditions(bot, tokenData, currentDcaCount);
+    } else {
+      // Manual mode: use dcaRules
+      const dcaRules = bot.dcaRules as TradingRule[];
+      if (this.evaluateRules(dcaRules, tokenData)) {
+        await this.executeBuy(bot, tokenData, "DCA");
+        const newStatus = `DCA_${currentDcaCount + 1}` as any;
+        await storage.updateBot(bot.id, { status: newStatus });
+        console.log(`Bot ${bot.id} executed DCA ${currentDcaCount + 1} at $${tokenData.priceUsd}`);
+      }
+    }
+  }
+
+  private async checkAutoDcaConditions(bot: TradingBot, tokenData: DexScreenerTokenData, currentDcaCount: number): Promise<void> {
+    // Get auto DCA parameters
+    const baseDropPercent = parseFloat(bot.dcaBaseDropPercent || "0");
+    const priceStepMultiplier = parseFloat(bot.dcaPriceStepMultiplier || "1");
+    const moneyMultiplier = parseFloat(bot.dcaMoneyMultiplier || "1");
+    
+    if (baseDropPercent === 0 || priceStepMultiplier === 0 || moneyMultiplier === 0) {
+      console.log(`Bot ${bot.id} auto DCA missing parameters, skipping`);
+      return;
+    }
+    
+    // Calculate required drop for this DCA level
+    // For DCA level N, the drop should be: baseDropPercent * priceStepMultiplier^(N-1)
+    // currentDcaCount tells us how many DCAs we've done, so we need drop for level currentDcaCount+1
+    const requiredDrop = baseDropPercent * Math.pow(priceStepMultiplier, currentDcaCount);
+    
+    // Get last buy price (from last BUY or DCA event)
+    const trades = await storage.getTradeHistory(bot.id);
+    const buyTrades = trades.filter(t => 
+      (t.eventType === "BUY" || t.eventType === "DCA") && t.priceUsd
+    );
+    
+    if (buyTrades.length === 0) {
+      console.log(`Bot ${bot.id} no buy trades found for auto DCA calculation`);
+      return;
+    }
+    
+    // Get the last buy price
+    const lastBuyTrade = buyTrades[buyTrades.length - 1];
+    const lastBuyPrice = parseFloat(lastBuyTrade.priceUsd!);
+    const currentPrice = parseFloat(tokenData.priceUsd);
+    
+    // Calculate actual drop from last buy
+    const actualDropPercent = ((lastBuyPrice - currentPrice) / lastBuyPrice) * 100;
+    
+    // Check if price dropped enough for this DCA level
+    if (actualDropPercent >= requiredDrop) {
+      // Calculate order amount for this DCA level
+      const baseAmount = parseFloat(bot.dcaAmount);
+      let orderAmount = baseAmount;
+      for (let i = 0; i < currentDcaCount; i++) {
+        orderAmount = orderAmount * moneyMultiplier;
+      }
+      
+      console.log(`Bot ${bot.id} auto DCA ${currentDcaCount + 1} triggered: price dropped ${actualDropPercent.toFixed(2)}% (required: ${requiredDrop.toFixed(2)}%), order amount: $${orderAmount.toFixed(2)}`);
+      
+      // Execute DCA with calculated amount
+      await this.executeBuy(bot, tokenData, "DCA", orderAmount.toString());
       const newStatus = `DCA_${currentDcaCount + 1}` as any;
       await storage.updateBot(bot.id, { status: newStatus });
-      console.log(`Bot ${bot.id} executed DCA ${currentDcaCount + 1} at $${tokenData.priceUsd}`);
     }
   }
 
@@ -339,9 +404,16 @@ export class TradingBotService {
     }
   }
 
-  private async executeBuy(bot: TradingBot, tokenData: DexScreenerTokenData, eventType: "BUY" | "DCA"): Promise<void> {
+  private async executeBuy(bot: TradingBot, tokenData: DexScreenerTokenData, eventType: "BUY" | "DCA", customAmount?: string): Promise<void> {
     const price = parseFloat(tokenData.priceUsd);
-    const usdtAmount = eventType === "BUY" ? parseFloat(bot.initialInvestment) : parseFloat(bot.dcaAmount);
+    let usdtAmount: number;
+    
+    if (customAmount) {
+      usdtAmount = parseFloat(customAmount);
+    } else {
+      usdtAmount = eventType === "BUY" ? parseFloat(bot.initialInvestment) : parseFloat(bot.dcaAmount);
+    }
+    
     const tokenQuantity = usdtAmount / price;
 
     // For demo mode, just record the trade
