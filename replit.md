@@ -91,6 +91,16 @@ Preferred communication style: Simple, everyday language.
 - PostgreSQL-compatible serverless database (`@neondatabase/serverless`)
 - Configured via `DATABASE_URL` environment variable
 - Connection pooling handled by the driver
+- Database persistence with NOT NULL foreign keys and CASCADE deletes
+- Indexes on user_id, bot_id, is_active, and timestamp fields for performance
+
+**Jupiter Aggregator API (v6):**
+- Token swap aggregator for Solana: `https://quote-api.jup.ag/v6`
+- Provides best swap routes across all Solana DEXes
+- Quote API for price discovery and route optimization
+- Swap transaction generation with priority fees and compute unit limits
+- 5-second caching for quote requests to minimize API calls
+- Supports wrapped SOL automatic handling and dynamic compute limits
 
 **WebSocket Infrastructure:**
 - Server broadcasts token updates and bot status changes to all connected clients

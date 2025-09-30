@@ -4,6 +4,7 @@ import WebSocket, { WebSocketServer } from "ws";
 import { storage } from "./storage";
 import { dexScreenerService } from "./services/dexscreener";
 import { tradingBotService } from "./services/trading-bot";
+import { jupiterService } from "./services/jupiter";
 import { insertBotSchema, TradingRulesSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -78,6 +79,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error searching tokens:', error);
       res.status(500).json({ error: 'Failed to search tokens' });
+    }
+  });
+
+  // Jupiter API routes
+  app.get('/api/jupiter/quote', async (req, res) => {
+    try {
+      const { inputMint, outputMint, amount, slippageBps, onlyDirectRoutes } = req.query;
+      
+      if (!inputMint || !outputMint || !amount) {
+        return res.status(400).json({ 
+          error: 'Missing required parameters: inputMint, outputMint, amount' 
+        });
+      }
+
+      const quote = await jupiterService.getQuote({
+        inputMint: inputMint as string,
+        outputMint: outputMint as string,
+        amount: parseInt(amount as string),
+        slippageBps: slippageBps ? parseInt(slippageBps as string) : 50,
+        onlyDirectRoutes: onlyDirectRoutes === 'true',
+      });
+
+      if (!quote) {
+        return res.status(404).json({ error: 'Failed to get quote from Jupiter' });
+      }
+
+      res.json(quote);
+    } catch (error) {
+      console.error('Error getting Jupiter quote:', error);
+      res.status(500).json({ error: 'Failed to get Jupiter quote' });
+    }
+  });
+
+  app.post('/api/jupiter/swap', async (req, res) => {
+    try {
+      const { quoteResponse, userPublicKey, wrapAndUnwrapSol, dynamicComputeUnitLimit, prioritizationFeeLamports } = req.body;
+      
+      if (!quoteResponse || !userPublicKey) {
+        return res.status(400).json({ 
+          error: 'Missing required parameters: quoteResponse, userPublicKey' 
+        });
+      }
+
+      const swapTx = await jupiterService.getSwapTransaction({
+        quoteResponse,
+        userPublicKey,
+        wrapAndUnwrapSol,
+        dynamicComputeUnitLimit,
+        prioritizationFeeLamports,
+      });
+
+      if (!swapTx) {
+        return res.status(404).json({ error: 'Failed to get swap transaction from Jupiter' });
+      }
+
+      res.json(swapTx);
+    } catch (error) {
+      console.error('Error getting Jupiter swap transaction:', error);
+      res.status(500).json({ error: 'Failed to get swap transaction' });
     }
   });
 
