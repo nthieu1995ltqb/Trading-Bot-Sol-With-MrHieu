@@ -16,6 +16,12 @@ export function BotTradeHistory({ botId, botName }: BotTradeHistoryProps) {
     refetchInterval: 10000,
   });
 
+  const sortedTrades = [...trades].sort((a, b) => {
+    const timeA = a.timestamp ? new Date(a.timestamp).getTime() : 0;
+    const timeB = b.timestamp ? new Date(b.timestamp).getTime() : 0;
+    return timeB - timeA;
+  });
+
   const getEventTypeDisplay = (eventType: string) => {
     switch (eventType) {
       case 'BUY':
@@ -42,7 +48,7 @@ export function BotTradeHistory({ botId, botName }: BotTradeHistoryProps) {
     );
   }
 
-  if (trades.length === 0) {
+  if (sortedTrades.length === 0) {
     return null;
   }
 
@@ -52,7 +58,7 @@ export function BotTradeHistory({ botId, botName }: BotTradeHistoryProps) {
         {botName}
       </h3>
       <div className="space-y-2">
-        {trades.map((trade) => {
+        {sortedTrades.map((trade) => {
           const eventDisplay = getEventTypeDisplay(trade.eventType);
           
           return (
