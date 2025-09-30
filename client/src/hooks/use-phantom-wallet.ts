@@ -199,6 +199,93 @@ export function usePhantomWallet() {
     }
   }, [wallet]);
 
+  // Execute swap transaction using Jupiter + Phantom
+  const executeSwap = useCallback(async (params: {
+    inputMint: string;
+    outputMint: string;
+    amount: number;
+    slippageBps?: number;
+  }) => {
+    if (!wallet || !isConnected || !publicKey) {
+      throw new Error("Ví chưa được kết nối");
+    }
+
+    try {
+      // 1. Get quote from Jupiter
+      const quoteUrl = `/api/jupiter/quote?inputMint=${params.inputMint}&outputMint=${params.outputMint}&amount=${params.amount}&slippageBps=${params.slippageBps || 50}`;
+      const quoteResponse = await fetch(quoteUrl);
+      
+      if (!quoteResponse.ok) {
+        throw new Error("Không thể lấy báo giá từ Jupiter");
+      }
+      
+      const quote = await quoteResponse.json();
+      
+      // 2. Get swap transaction from Jupiter
+      const swapResponse = await fetch('/api/jupiter/swap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          quoteResponse: quote,
+          userPublicKey: publicKey.toString(),
+          wrapAndUnwrapSol: true,
+          dynamicComputeUnitLimit: true,
+          prioritizationFeeLamports: 'auto',
+        }),
+      });
+      
+      if (!swapResponse.ok) {
+        throw new Error("Không thể tạo giao dịch hoán đổi");
+      }
+      
+      const { swapTransaction } = await swapResponse.json();
+      
+      // 3. Deserialize and sign transaction
+      const { Transaction, VersionedTransaction } = await import('@solana/web3.js');
+      
+      // Browser-safe base64 decoding
+      const bytes = Uint8Array.from(atob(swapTransaction), c => c.charCodeAt(0));
+      
+      // Try to deserialize as VersionedTransaction first
+      let transaction;
+      try {
+        transaction = VersionedTransaction.deserialize(bytes);
+      } catch (e) {
+        // Fallback to legacy Transaction
+        transaction = Transaction.from(bytes);
+      }
+      
+      const signedTx = await wallet.signTransaction(transaction);
+      
+      // 4. Send transaction to Solana network
+      const { Connection } = await import('@solana/web3.js');
+      const rpcEndpoint = import.meta.env.VITE_SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+      const connection = new Connection(rpcEndpoint, 'confirmed');
+      
+      const rawTransaction = signedTx.serialize();
+      const txid = await connection.sendRawTransaction(rawTransaction, {
+        skipPreflight: false,
+        preflightCommitment: 'confirmed',
+      });
+      
+      // 5. Confirm transaction with proper strategy
+      const latestBlockhash = await connection.getLatestBlockhash('confirmed');
+      await connection.confirmTransaction({
+        signature: txid,
+        blockhash: latestBlockhash.blockhash,
+        lastValidBlockHeight: latestBlockhash.lastValidBlockHeight,
+      }, 'confirmed');
+      
+      return {
+        signature: txid,
+        quote,
+      };
+    } catch (err: any) {
+      console.error("Error executing swap:", err);
+      throw new Error(err.message || "Lỗi khi thực hiện giao dịch hoán đổi");
+    }
+  }, [wallet, isConnected, publicKey]);
+
   return {
     // State
     isPhantomInstalled: isPhantomInstalled(),
@@ -215,6 +302,7 @@ export function usePhantomWallet() {
     signMessage,
     getBalance,
     request,
+    executeSwap,
     
     // Utils
     formatAddress: (address?: string) => {

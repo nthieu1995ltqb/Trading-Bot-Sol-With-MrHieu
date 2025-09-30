@@ -84,8 +84,12 @@ Preferred communication style: Simple, everyday language.
 
 **Phantom Wallet:**
 - Browser extension wallet for Solana
-- `usePhantomWallet` hook manages connection state
-- Currently used for authentication; trade execution to be implemented
+- `usePhantomWallet` hook manages connection state, signing, and transaction execution
+- `executeSwap()` method orchestrates complete swap flow: quote → transaction → sign → broadcast → confirm
+- Browser-safe transaction deserialization using Uint8Array
+- Configurable RPC endpoint via VITE_SOLANA_RPC_URL environment variable
+- Client-side signing only - private keys never leave the browser
+- Live trading requires user presence to approve transactions in Phantom popup
 
 **Neon Database:**
 - PostgreSQL-compatible serverless database (`@neondatabase/serverless`)
