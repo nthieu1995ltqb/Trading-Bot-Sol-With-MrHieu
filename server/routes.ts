@@ -460,7 +460,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           );
           
           let cyclePnl = 0;
+          let sellPrice = null;
           if (sellEvent && totalInvested > 0) {
+            sellPrice = sellEvent.priceUsd || null;
             const sellValue = Math.abs(parseFloat(sellEvent.usdtSpent || '0'));
             cyclePnl = ((sellValue - totalInvested) / totalInvested) * 100;
           }
@@ -468,16 +470,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Check if this is the current running cycle
           const isCurrentCycle = cycleNum === currentCycle;
           const hasCompleteEvent = cycleTrades.some(t => t.eventType === 'COMPLETE');
+          const hasSellEvent = !!sellEvent;
           
           return {
             cycleNumber: cycleNum,
             entryPrice: entryPrice || null,
+            sellPrice: sellPrice,
             dcaOrders: dcaOrders,
             dcaCount: dcaOrders.length,
             totalInvested,
             pnlPercent: cyclePnl,
             isCompleted: hasCompleteEvent,
             isCurrentCycle,
+            hasSell: hasSellEvent,
             status: isCurrentCycle && !hasCompleteEvent ? 'running' : 'completed',
             timestamp: buyEvents[0]?.timestamp || null,
           };

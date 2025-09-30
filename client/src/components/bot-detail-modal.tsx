@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -34,12 +34,14 @@ interface BotDetails {
   cycleHistory: Array<{
     cycleNumber: number;
     entryPrice: string | null;
+    sellPrice: string | null;
     dcaOrders: DcaOrder[];
     dcaCount: number;
     totalInvested: number;
     pnlPercent: number;
     isCompleted: boolean;
     isCurrentCycle: boolean;
+    hasSell: boolean;
     status: 'running' | 'completed';
     timestamp: string | null;
   }>;
@@ -221,6 +223,7 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                           <tr className="border-b border-border">
                             <th className="text-left py-3 px-2 text-sm font-semibold">Chu kỳ</th>
                             <th className="text-right py-3 px-2 text-sm font-semibold">Giá mua</th>
+                            <th className="text-right py-3 px-2 text-sm font-semibold">Giá bán</th>
                             <th className="text-right py-3 px-2 text-sm font-semibold">DCA</th>
                             <th className="text-right py-3 px-2 text-sm font-semibold">Đầu tư</th>
                             <th className="text-right py-3 px-2 text-sm font-semibold">PNL%</th>
@@ -229,7 +232,7 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                         </thead>
                         <tbody>
                           {details.cycleHistory.map((cycle) => (
-                            <>
+                            <Fragment key={cycle.cycleNumber}>
                               <tr 
                                 key={cycle.cycleNumber} 
                                 className="border-b border-border hover:bg-secondary/50"
@@ -238,6 +241,13 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                                 <td className="py-3 px-2 font-medium">#{cycle.cycleNumber}</td>
                                 <td className="py-3 px-2 text-right text-sm">
                                   ${cycle.entryPrice ? parseFloat(cycle.entryPrice).toFixed(8) : 'N/A'}
+                                </td>
+                                <td className="py-3 px-2 text-right text-sm">
+                                  {cycle.sellPrice ? (
+                                    <span>${parseFloat(cycle.sellPrice).toFixed(8)}</span>
+                                  ) : (
+                                    <span className="text-muted-foreground">-</span>
+                                  )}
                                 </td>
                                 <td className="py-3 px-2 text-right text-sm">
                                   {cycle.dcaCount > 0 ? (
@@ -261,7 +271,7 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                                   ${cycle.totalInvested.toFixed(2)}
                                 </td>
                                 <td className="py-3 px-2 text-right">
-                                  {cycle.isCompleted ? (
+                                  {cycle.hasSell ? (
                                     <span className={`font-bold ${cycle.pnlPercent >= 0 ? 'text-green-500' : 'text-red-500'}`}>
                                       {cycle.pnlPercent >= 0 ? '+' : ''}{cycle.pnlPercent.toFixed(2)}%
                                     </span>
@@ -282,7 +292,7 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                               {/* Expanded DCA Details */}
                               {expandedCycles.has(cycle.cycleNumber) && cycle.dcaOrders.length > 0 && (
                                 <tr key={`${cycle.cycleNumber}-dca-details`}>
-                                  <td colSpan={6} className="p-0">
+                                  <td colSpan={7} className="p-0">
                                     <div className="bg-secondary/30 p-4">
                                       <h4 className="font-semibold text-sm mb-3">Chi tiết DCA - Chu kỳ #{cycle.cycleNumber}</h4>
                                       <div className="overflow-x-auto">
@@ -325,7 +335,7 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                                   </td>
                                 </tr>
                               )}
-                            </>
+                            </Fragment>
                           ))}
                         </tbody>
                       </table>
