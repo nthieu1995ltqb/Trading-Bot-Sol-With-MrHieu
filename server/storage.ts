@@ -171,6 +171,7 @@ export class MemStorage implements IStorage {
       ...trade,
       id,
       botId: trade.botId,
+      cycleNumber: trade.cycleNumber ?? 1,
       priceUsd: trade.priceUsd ?? null,
       tokenQuantity: trade.tokenQuantity ?? null,
       usdtSpent: trade.usdtSpent ?? null,

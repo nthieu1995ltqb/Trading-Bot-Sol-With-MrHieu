@@ -356,6 +356,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Create COMPLETE event in trade history
       await storage.createTradeEvent({
         botId: id,
+        cycleNumber: completedBot.currentCycle ?? 1,
         eventType: 'COMPLETE',
         note: 'Bot đã hoàn tất bởi người dùng'
       });

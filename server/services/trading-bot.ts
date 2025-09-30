@@ -420,6 +420,7 @@ export class TradingBotService {
     if (bot.isDemo) {
       await storage.createTradeEvent({
         botId: bot.id,
+        cycleNumber: bot.currentCycle ?? 1,
         eventType,
         priceUsd: price.toString(),
         tokenQuantity: tokenQuantity.toString(),
@@ -452,6 +453,7 @@ export class TradingBotService {
     if (bot.isDemo) {
       await storage.createTradeEvent({
         botId: bot.id,
+        cycleNumber: bot.currentCycle ?? 1,
         eventType,
         priceUsd: price.toString(),
         tokenQuantity: totalTokens.toString(),
