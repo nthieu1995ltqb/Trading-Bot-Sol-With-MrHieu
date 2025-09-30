@@ -225,7 +225,7 @@ export class TradingBotService {
 
   private async checkExitConditions(bot: TradingBot, tokenData: DexScreenerTokenData): Promise<void> {
     const currentPrice = parseFloat(tokenData.priceUsd);
-    const avgPrice = await this.calculateAveragePrice(bot.id);
+    const avgPrice = await this.calculateAveragePrice(bot.id, bot.currentCycle ?? 1);
     
     if (avgPrice === 0) return;
     
@@ -299,9 +299,11 @@ export class TradingBotService {
 
   private async saveBotCompletion(bot: TradingBot, tokenData: DexScreenerTokenData, profitLossPercent: number): Promise<void> {
     try {
-      // Calculate total invested (sum of all buy trades)
+      // Calculate total invested (sum of buy trades in current cycle)
+      const currentCycle = bot.currentCycle ?? 1;
       const trades = await storage.getTradeHistory(bot.id);
       const buyTrades = trades.filter(t => 
+        t.cycleNumber === currentCycle &&
         (t.eventType === "BUY" || t.eventType === "DCA") && 
         t.usdtSpent
       );
@@ -310,8 +312,8 @@ export class TradingBotService {
         sum + parseFloat(trade.usdtSpent!), 0
       );
       
-      // Calculate final value (total tokens * current price)
-      const totalTokens = await this.calculateTotalTokens(bot.id);
+      // Calculate final value (total tokens in current cycle * current price)
+      const totalTokens = await this.calculateTotalTokens(bot.id, currentCycle);
       const currentPrice = parseFloat(tokenData.priceUsd);
       const finalValue = totalTokens * currentPrice;
       
@@ -460,7 +462,7 @@ export class TradingBotService {
 
   private async executeSell(bot: TradingBot, tokenData: DexScreenerTokenData, eventType: "SELL"): Promise<void> {
     const price = parseFloat(tokenData.priceUsd);
-    const totalTokens = await this.calculateTotalTokens(bot.id);
+    const totalTokens = await this.calculateTotalTokens(bot.id, bot.currentCycle ?? 1);
     const usdtReceived = totalTokens * price;
 
     // For demo mode, just record the trade
@@ -498,13 +500,17 @@ export class TradingBotService {
     return 0;
   }
 
-  private async calculateAveragePrice(botId: string): Promise<number> {
+  private async calculateAveragePrice(botId: string, currentCycle?: number): Promise<number> {
     const trades = await storage.getTradeHistory(botId);
-    const buyTrades = trades.filter(t => 
+    let buyTrades = trades.filter(t => 
       (t.eventType === "BUY" || t.eventType === "DCA") && 
       t.usdtSpent && 
       t.tokenQuantity
     );
+    
+    if (currentCycle !== undefined) {
+      buyTrades = buyTrades.filter(t => t.cycleNumber === currentCycle);
+    }
     
     if (buyTrades.length === 0) return 0;
     
@@ -519,12 +525,16 @@ export class TradingBotService {
     return totalTokens > 0 ? totalCost / totalTokens : 0;
   }
 
-  private async calculateTotalTokens(botId: string): Promise<number> {
+  private async calculateTotalTokens(botId: string, currentCycle?: number): Promise<number> {
     const trades = await storage.getTradeHistory(botId);
-    const buyTrades = trades.filter(t => 
+    let buyTrades = trades.filter(t => 
       (t.eventType === "BUY" || t.eventType === "DCA") && 
       t.tokenQuantity
     );
+    
+    if (currentCycle !== undefined) {
+      buyTrades = buyTrades.filter(t => t.cycleNumber === currentCycle);
+    }
     
     return buyTrades.reduce((total, trade) => total + parseFloat(trade.tokenQuantity!), 0);
   }
