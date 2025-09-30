@@ -15,6 +15,8 @@ export interface IStorage {
   updateBot(id: string, updates: Partial<TradingBot>): Promise<TradingBot | undefined>;
   deleteBot(id: string): Promise<boolean>;
   getActiveBots(): Promise<TradingBot[]>;
+  completeBot(id: string): Promise<TradingBot | undefined>;
+  getCompletedBots(userId: string): Promise<TradingBot[]>;
   
   createTradeEvent(trade: InsertTrade): Promise<TradeEvent>;
   getTradeHistory(botId: string): Promise<TradeEvent[]>;
@@ -88,7 +90,9 @@ export class MemStorage implements IStorage {
       tokenName: botData.tokenName || null,
       isDemo: botData.isDemo ?? null,
       maxDcaCount: botData.maxDcaCount ?? null,
+      priceDropTriggerPercent: botData.priceDropTriggerPercent ?? null,
       isActive: botData.isActive ?? true,
+      isCompleted: false,
       createdAt: now,
       updatedAt: now,
     };
@@ -121,6 +125,25 @@ export class MemStorage implements IStorage {
     return Array.from(this.bots.values()).filter(bot => bot.isActive);
   }
 
+  async completeBot(id: string): Promise<TradingBot | undefined> {
+    const bot = this.bots.get(id);
+    if (!bot) return undefined;
+    
+    const completedBot = { 
+      ...bot, 
+      isActive: false, 
+      isCompleted: true, 
+      updatedAt: new Date() 
+    };
+    this.bots.set(id, completedBot);
+    return completedBot;
+  }
+
+  async getCompletedBots(userId: string): Promise<TradingBot[]> {
+    return Array.from(this.bots.values())
+      .filter(bot => bot.userId === userId && bot.isCompleted);
+  }
+
   async createTradeEvent(trade: InsertTrade): Promise<TradeEvent> {
     const id = randomUUID();
     if (!trade.botId) {
@@ -130,7 +153,11 @@ export class MemStorage implements IStorage {
       ...trade,
       id,
       botId: trade.botId,
-      txHash: trade.txHash || null,
+      priceUsd: trade.priceUsd ?? null,
+      tokenQuantity: trade.tokenQuantity ?? null,
+      usdtSpent: trade.usdtSpent ?? null,
+      txHash: trade.txHash ?? null,
+      note: trade.note ?? null,
       timestamp: new Date(),
     };
     this.trades.set(id, tradeEvent);
@@ -258,6 +285,26 @@ export class DbStorage implements IStorage {
 
   async getActiveBots(): Promise<TradingBot[]> {
     return await this.db.select().from(tradingBots).where(eq(tradingBots.isActive, true));
+  }
+
+  async completeBot(id: string): Promise<TradingBot | undefined> {
+    const result = await this.db
+      .update(tradingBots)
+      .set({ 
+        isActive: false, 
+        isCompleted: true, 
+        updatedAt: new Date() 
+      })
+      .where(eq(tradingBots.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async getCompletedBots(userId: string): Promise<TradingBot[]> {
+    return await this.db
+      .select()
+      .from(tradingBots)
+      .where(and(eq(tradingBots.userId, userId), eq(tradingBots.isCompleted, true)));
   }
 
   async createTradeEvent(trade: InsertTrade): Promise<TradeEvent> {
