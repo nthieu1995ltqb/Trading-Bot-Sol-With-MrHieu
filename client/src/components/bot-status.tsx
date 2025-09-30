@@ -4,9 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 
 interface BotStatusProps {
   bot: TradingBot;
+  onBotClick?: () => void;
 }
 
-export function BotStatus({ bot }: BotStatusProps) {
+export function BotStatus({ bot, onBotClick }: BotStatusProps) {
   const { data: trades = [] } = useQuery<TradeEvent[]>({
     queryKey: ['/api/bots', bot.id, 'trades'],
     refetchInterval: 10000,
@@ -70,7 +71,11 @@ export function BotStatus({ bot }: BotStatusProps) {
   };
 
   return (
-    <div className="bg-secondary rounded-lg p-3" data-testid={`bot-status-${bot.id}`}>
+    <div 
+      className="bg-secondary rounded-lg p-3 cursor-pointer hover:bg-secondary/80 transition-colors" 
+      data-testid={`bot-status-${bot.id}`}
+      onClick={onBotClick}
+    >
       <div className="flex items-center justify-between mb-2">
         <span className="text-sm font-medium" data-testid={`bot-token-${bot.id}`}>
           {bot.tokenSymbol || bot.name}

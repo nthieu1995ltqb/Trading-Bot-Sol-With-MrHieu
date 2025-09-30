@@ -5,6 +5,7 @@ import { BotTradeHistory } from "@/components/bot-trade-history";
 import { BotCompletionHistory } from "@/components/bot-completion-history";
 import { WalletConnector } from "@/components/wallet-connector";
 import { SwapModal } from "@/components/swap-modal";
+import { BotDetailModal } from "@/components/bot-detail-modal";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
@@ -28,6 +29,7 @@ export default function Dashboard() {
   const [showSwapModal, setShowSwapModal] = useState(false);
   const [activeView, setActiveView] = useState<"create" | "dashboard" | "history">("create");
   const [botToComplete, setBotToComplete] = useState<string | null>(null);
+  const [selectedBotId, setSelectedBotId] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { data: bots = [], isLoading } = useQuery<TradingBot[]>({
@@ -176,7 +178,7 @@ export default function Dashboard() {
                 <div className="text-sm text-muted-foreground">Chưa có bot nào đang chạy</div>
               ) : (
                 activeBots.map((bot) => (
-                  <BotStatus key={bot.id} bot={bot} />
+                  <BotStatus key={bot.id} bot={bot} onBotClick={() => setSelectedBotId(bot.id)} />
                 ))
               )}
             </div>
@@ -259,7 +261,7 @@ export default function Dashboard() {
                                 size="sm"
                                 variant="outline"
                                 className="flex-1"
-                                onClick={() => setShowSwapModal(true)}
+                                onClick={() => setSelectedBotId(bot.id)}
                                 data-testid={`button-view-details-${bot.id}`}
                               >
                                 Chi tiết
@@ -359,6 +361,11 @@ export default function Dashboard() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <BotDetailModal
+        botId={selectedBotId}
+        onClose={() => setSelectedBotId(null)}
+      />
     </div>
   );
 }

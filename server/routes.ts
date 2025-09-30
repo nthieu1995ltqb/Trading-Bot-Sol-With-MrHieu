@@ -385,6 +385,123 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bot details with cycle summary
+  app.get('/api/bots/:id/details', async (req, res) => {
+    try {
+      const { id } = req.params;
+      const page = parseInt(req.query.page as string) || 1;
+      const pageSize = 10;
+      
+      const bot = await storage.getBot(id);
+      if (!bot) {
+        return res.status(404).json({ error: 'Bot not found' });
+      }
+
+      const trades = await storage.getTradeHistory(id);
+      
+      // Calculate current cycle stats
+      const currentCycle = bot.currentCycle ?? 1;
+      const currentCycleTrades = trades.filter(t => t.cycleNumber === currentCycle);
+      const buyTrades = currentCycleTrades.filter(t => t.eventType === 'BUY' || t.eventType === 'DCA');
+      const dcaCount = currentCycleTrades.filter(t => t.eventType === 'DCA').length;
+      
+      // Calculate invested amount in current cycle
+      const investedAmount = buyTrades.reduce((sum, t) => 
+        sum + parseFloat(t.usdtSpent || '0'), 0
+      );
+      
+      // Calculate total tokens in current cycle
+      const totalTokens = buyTrades.reduce((sum, t) => 
+        sum + parseFloat(t.tokenQuantity || '0'), 0
+      );
+      
+      // Calculate average price
+      const avgPrice = totalTokens > 0 ? investedAmount / totalTokens : 0;
+      
+      // Get current price from DexScreener
+      const tokenData = await dexScreenerService.getTokenPair(bot.chainId, bot.pairId);
+      const currentPrice = tokenData ? parseFloat(tokenData.priceUsd) : 0;
+      
+      // Calculate PNL%
+      const currentValue = totalTokens * currentPrice;
+      const pnlPercent = investedAmount > 0 ? ((currentValue - investedAmount) / investedAmount) * 100 : 0;
+      
+      // Group trades by cycle for history
+      const cycleMap = new Map<number, typeof trades>();
+      trades.forEach(trade => {
+        const cycleNum = trade.cycleNumber ?? 1;
+        if (!cycleMap.has(cycleNum)) {
+          cycleMap.set(cycleNum, []);
+        }
+        cycleMap.get(cycleNum)!.push(trade);
+      });
+      
+      // Build cycle history
+      const cycleHistory = Array.from(cycleMap.entries())
+        .map(([cycleNum, cycleTrades]) => {
+          const buyEvents = cycleTrades.filter(t => t.eventType === 'BUY' || t.eventType === 'DCA');
+          const sellEvent = cycleTrades.find(t => t.eventType === 'SELL');
+          
+          const entryPrice = buyEvents.find(t => t.eventType === 'BUY')?.priceUsd;
+          const dcaPrices = buyEvents.filter(t => t.eventType === 'DCA').map(t => t.priceUsd);
+          
+          const totalInvested = buyEvents.reduce((sum, t) => 
+            sum + parseFloat(t.usdtSpent || '0'), 0
+          );
+          const totalTokensBought = buyEvents.reduce((sum, t) => 
+            sum + parseFloat(t.tokenQuantity || '0'), 0
+          );
+          
+          let cyclePnl = 0;
+          if (sellEvent && totalInvested > 0) {
+            const sellValue = Math.abs(parseFloat(sellEvent.usdtSpent || '0'));
+            cyclePnl = ((sellValue - totalInvested) / totalInvested) * 100;
+          }
+          
+          return {
+            cycleNumber: cycleNum,
+            entryPrice: entryPrice || null,
+            dcaPrices: dcaPrices.filter(p => p !== null),
+            dcaCount: dcaPrices.length,
+            totalInvested,
+            pnlPercent: cyclePnl,
+            isCompleted: !!sellEvent,
+            timestamp: buyEvents[0]?.timestamp || null,
+          };
+        })
+        .sort((a, b) => b.cycleNumber - a.cycleNumber);
+      
+      // Paginate cycle history
+      const totalCycles = cycleHistory.length;
+      const totalPages = Math.ceil(totalCycles / pageSize);
+      const startIndex = (page - 1) * pageSize;
+      const paginatedHistory = cycleHistory.slice(startIndex, startIndex + pageSize);
+      
+      res.json({
+        bot,
+        currentStats: {
+          pnlPercent: pnlPercent.toFixed(2),
+          investedAmount: investedAmount.toFixed(2),
+          currentCycle: `${currentCycle}/${bot.maxRestartCycles === 999999 ? '∞' : bot.maxRestartCycles}`,
+          dcaCount: `${dcaCount}/${bot.maxDcaCount || 3}`,
+          currentPrice: currentPrice.toFixed(8),
+          avgPrice: avgPrice.toFixed(8),
+          totalTokens: totalTokens.toFixed(8),
+        },
+        cycleHistory: paginatedHistory,
+        pagination: {
+          currentPage: page,
+          totalPages,
+          totalCycles,
+          pageSize,
+        },
+      });
+    } catch (error) {
+      console.error('Error fetching bot details:', error);
+      res.status(500).json({ error: 'Failed to fetch bot details' });
+    }
+  });
+
   // Demo wallet routes
   app.get('/api/wallet/demo', async (req, res) => {
     try {
