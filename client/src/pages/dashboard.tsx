@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BotCreator } from "@/components/bot-creator";
 import { BotStatus } from "@/components/bot-status";
+import { BotTradeHistory } from "@/components/bot-trade-history";
 import { WalletConnector } from "@/components/wallet-connector";
 import { SwapModal } from "@/components/swap-modal";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -28,8 +29,9 @@ export default function Dashboard() {
     mutationFn: async ({ botId, action }: { botId: string; action: 'start' | 'stop' }) => {
       return await apiRequest('POST', `/api/bots/${botId}/${action}`);
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['/api/bots'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/bots', variables.botId, 'trades'] });
       toast({
         title: "Thành công",
         description: "Đã cập nhật trạng thái bot",
@@ -245,13 +247,21 @@ export default function Dashboard() {
                 </div>
                 <Card>
                   <CardContent className="pt-6">
-                    <div className="text-center py-8">
-                      <i className="fas fa-history text-4xl text-muted-foreground mb-4"></i>
-                      <h3 className="text-lg font-semibold mb-2">Chưa có giao dịch nào</h3>
-                      <p className="text-muted-foreground">
-                        Lịch sử giao dịch sẽ hiển thị ở đây khi bot bắt đầu hoạt động
-                      </p>
-                    </div>
+                    {bots.length === 0 ? (
+                      <div className="text-center py-8">
+                        <i className="fas fa-history text-4xl text-muted-foreground mb-4"></i>
+                        <h3 className="text-lg font-semibold mb-2">Chưa có bot nào</h3>
+                        <p className="text-muted-foreground">
+                          Tạo bot để bắt đầu giao dịch
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {bots.map((bot) => (
+                          <BotTradeHistory key={bot.id} botId={bot.id} botName={bot.name} />
+                        ))}
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               </div>

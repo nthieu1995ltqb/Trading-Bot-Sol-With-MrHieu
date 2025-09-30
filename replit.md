@@ -64,7 +64,9 @@ Preferred communication style: Simple, everyday language.
 **Database Schema (PostgreSQL via Drizzle ORM):**
 - `users` table: Authentication (username/password, UUID primary keys)
 - `trading_bots` table: Bot configuration including chain/pair, rules, investment amounts, status
-- `trade_history` table: Audit log of all buy/DCA/sell events
+- `trade_history` table: Audit log of all trading events (BUY, DCA, SELL, STOP)
+  - Supports nullable priceUsd, tokenQuantity, usdtSpent for STOP events
+  - Added "note" field for event details (e.g., reason for manual stop)
 - `demo_wallets` table: Virtual balances for demo trading (USDT, SOL, USDC)
 
 **Design Rationale:**
