@@ -150,3 +150,21 @@ Preferred communication style: Simple, everyday language.
 - Environment-based behavior (NODE_ENV)
 - Replit-specific plugins for development experience
 - Path resolution configured for both client and server code
+
+## Recent Fixes (September 30, 2025)
+
+### Bot Creation Form - Step Navigation Fix
+**Issue:** Form would automatically submit and create bot with default TP/SL values (20%, 30%) when advancing from Step 3 to Step 4, preventing users from customizing take profit and stop loss percentages.
+
+**Root Cause:** HTML form auto-submit behavior triggered by:
+1. Enter key press in any input field causing premature form submission
+2. Browser default behavior when button type changes from "button" → "submit" during React re-render
+3. Form validation potentially triggering submission during step transitions
+
+**Solution Implemented:**
+- Changed all buttons to `type="button"` to eliminate browser auto-submit behavior
+- Form `onSubmit` handler always calls `preventDefault()` to block any accidental submissions
+- Step 4 submit button manually triggers `form.handleSubmit(onSubmit)()` via onClick
+- No type="submit" buttons anywhere in the form, giving complete control over submission timing
+
+**Result:** Users can now successfully navigate through all 4 steps and customize TP/SL values before bot creation.

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -51,6 +51,7 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+
   const form = useForm<CreateBotForm>({
     resolver: zodResolver(createBotSchema),
     defaultValues: {
@@ -95,14 +96,13 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
   });
 
   const onSubmit = (data: CreateBotForm) => {
-    console.log('[DEBUG] Form submitted with data:', data);
-    console.log('[DEBUG] takeProfitPercent:', data.takeProfitPercent);
-    console.log('[DEBUG] stopLossPercent:', data.stopLossPercent);
     createBotMutation.mutate(data);
   };
 
   const nextStep = () => {
-    if (step < 4) setStep(step + 1);
+    if (step < 4) {
+      setStep(step + 1);
+    }
   };
 
   const prevStep = () => {
@@ -147,7 +147,10 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
       </div>
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          return false;
+        }} className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Left Column: Main Configuration */}
             <div className="lg:col-span-2 space-y-6">
@@ -535,7 +538,8 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                   </Button>
                 ) : (
                   <Button 
-                    type="submit" 
+                    type="button"
+                    onClick={() => form.handleSubmit(onSubmit)()}
                     className="w-full bg-gradient-to-r from-chart-1 to-primary"
                     disabled={createBotMutation.isPending}
                     data-testid="button-create-bot"
