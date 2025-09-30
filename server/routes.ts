@@ -5,7 +5,7 @@ import { storage } from "./storage";
 import { dexScreenerService } from "./services/dexscreener";
 import { tradingBotService } from "./services/trading-bot";
 import { jupiterService } from "./services/jupiter";
-import { insertBotSchema, TradingRulesSchema } from "@shared/schema";
+import { insertBotSchema, TradingRulesSchema, insertDemoWalletBalanceSchema, insertBotCompletionSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
@@ -406,6 +406,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error updating demo wallet:', error);
       res.status(500).json({ error: 'Failed to update demo wallet' });
+    }
+  });
+
+  // Demo wallet balances (custom tokens)
+  app.get('/api/wallet/demo/balances', async (req, res) => {
+    try {
+      const userId = await getDemoUserId();
+      const balances = await storage.getDemoWalletBalances(userId);
+      res.json(balances);
+    } catch (error) {
+      console.error('Error fetching demo wallet balances:', error);
+      res.status(500).json({ error: 'Failed to fetch demo wallet balances' });
+    }
+  });
+
+  app.post('/api/wallet/demo/balances', async (req, res) => {
+    try {
+      const userId = await getDemoUserId();
+      const balanceData = insertDemoWalletBalanceSchema.parse({
+        ...req.body,
+        userId
+      });
+      
+      const balance = await storage.createOrUpdateDemoWalletBalance(balanceData);
+      
+      broadcast({
+        type: 'WALLET_BALANCE_UPDATED',
+        data: balance
+      });
+      
+      res.json(balance);
+    } catch (error) {
+      console.error('Error creating/updating demo wallet balance:', error);
+      res.status(400).json({ error: 'Failed to create/update demo wallet balance' });
+    }
+  });
+
+  // Bot completion history
+  app.get('/api/bots/completion-history', async (req, res) => {
+    try {
+      const userId = await getDemoUserId();
+      const history = await storage.getBotCompletionHistory(userId);
+      res.json(history);
+    } catch (error) {
+      console.error('Error fetching bot completion history:', error);
+      res.status(500).json({ error: 'Failed to fetch bot completion history' });
     }
   });
 
