@@ -327,6 +327,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post('/api/bots/:id/complete', async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Stop bot first (stops polling)
+      await tradingBotService.stopBot(id);
+      
+      // Mark bot as completed
+      const completedBot = await storage.completeBot(id);
+      
+      if (!completedBot) {
+        return res.status(404).json({ error: 'Bot not found' });
+      }
+      
+      // Create COMPLETE event in trade history
+      await storage.createTradeEvent({
+        botId: id,
+        eventType: 'COMPLETE',
+        note: 'Bot đã hoàn tất bởi người dùng'
+      });
+      
+      broadcast({
+        type: 'BOT_UPDATED',
+        data: completedBot
+      });
+      
+      res.json({ success: true, bot: completedBot });
+    } catch (error) {
+      console.error('Error completing bot:', error);
+      res.status(500).json({ error: 'Failed to complete bot' });
+    }
+  });
+
   // Trade history routes
   app.get('/api/bots/:id/trades', async (req, res) => {
     try {

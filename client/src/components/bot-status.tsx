@@ -1,12 +1,19 @@
-import { TradingBot } from "@shared/schema";
+import { TradingBot, TradeEvent } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
+import { useQuery } from "@tanstack/react-query";
 
 interface BotStatusProps {
   bot: TradingBot;
 }
 
 export function BotStatus({ bot }: BotStatusProps) {
+  const { data: trades = [] } = useQuery<TradeEvent[]>({
+    queryKey: ['/api/bots', bot.id, 'trades'],
+    refetchInterval: 10000,
+  });
+
+  const buyCount = trades.filter(t => t.eventType === 'BUY').length;
+  const dcaCount = trades.filter(t => t.eventType === 'DCA').length;
   const getStatusProgress = (status: string) => {
     switch (status) {
       case "WAITING_FOR_ENTRY":
@@ -62,23 +69,24 @@ export function BotStatus({ bot }: BotStatusProps) {
     }
   };
 
-  // Mock P&L calculation for demo
-  const mockPnl = Math.random() * 40 - 20; // Random between -20% and +20%
-
   return (
     <div className="bg-secondary rounded-lg p-3" data-testid={`bot-status-${bot.id}`}>
       <div className="flex items-center justify-between mb-2">
         <span className="text-sm font-medium" data-testid={`bot-token-${bot.id}`}>
           {bot.tokenSymbol || bot.name}
         </span>
-        <span 
-          className={`text-xs font-semibold ${
-            mockPnl >= 0 ? "trading-green" : "trading-red"
-          }`}
-          data-testid={`bot-pnl-${bot.id}`}
-        >
-          {mockPnl >= 0 ? "+" : ""}{mockPnl.toFixed(1)}%
-        </span>
+        <div className="flex gap-2 text-xs" data-testid={`bot-trades-count-${bot.id}`}>
+          {buyCount > 0 && (
+            <span className="text-green-600 dark:text-green-400 font-semibold">
+              Buy: {buyCount}
+            </span>
+          )}
+          {dcaCount > 0 && (
+            <span className="text-blue-600 dark:text-blue-400 font-semibold">
+              DCA: {dcaCount}
+            </span>
+          )}
+        </div>
       </div>
       
       <div className="w-full bg-background rounded-full h-2 mb-2">

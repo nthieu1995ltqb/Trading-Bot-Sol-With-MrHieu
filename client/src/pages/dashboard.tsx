@@ -11,11 +11,22 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { TradingBot } from "@shared/schema";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function Dashboard() {
   const [isDemo, setIsDemo] = useState(true);
   const [showSwapModal, setShowSwapModal] = useState(false);
   const [activeView, setActiveView] = useState<"create" | "dashboard" | "history">("create");
+  const [botToComplete, setBotToComplete] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { data: bots = [], isLoading } = useQuery<TradingBot[]>({
@@ -23,7 +34,10 @@ export default function Dashboard() {
     refetchInterval: 5000, // Refresh every 5 seconds
   });
 
-  const activeBots = bots.filter(bot => bot.isActive);
+  // Filter out completed bots from dashboard
+  const incompleteBots = bots.filter(bot => !bot.isCompleted);
+  const completedBots = bots.filter(bot => bot.isCompleted);
+  const activeBots = incompleteBots.filter(bot => bot.isActive);
 
   const toggleBotMutation = useMutation({
     mutationFn: async ({ botId, action }: { botId: string; action: 'start' | 'stop' }) => {
@@ -34,13 +48,35 @@ export default function Dashboard() {
       queryClient.invalidateQueries({ queryKey: ['/api/bots', variables.botId, 'trades'] });
       toast({
         title: "Thành công",
-        description: "Đã cập nhật trạng thái bot",
+        description: variables.action === 'stop' ? "Đã tạm dừng bot" : "Đã tiếp tục chạy bot",
       });
     },
     onError: () => {
       toast({
         title: "Lỗi",
         description: "Không thể thay đổi trạng thái bot",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const completeBotMutation = useMutation({
+    mutationFn: async (botId: string) => {
+      return await apiRequest('POST', `/api/bots/${botId}/complete`);
+    },
+    onSuccess: (_, botId) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/bots'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/bots', botId, 'trades'] });
+      setBotToComplete(null);
+      toast({
+        title: "Hoàn tất",
+        description: "Bot đã được hoàn tất và lưu vào lịch sử",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Lỗi",
+        description: "Không thể hoàn tất bot",
         variant: "destructive",
       });
     },
@@ -156,7 +192,7 @@ export default function Dashboard() {
                   <p className="text-muted-foreground">Tổng quan về các bot đang hoạt động</p>
                 </div>
 
-                {bots.length === 0 ? (
+                {incompleteBots.length === 0 ? (
                   <Card>
                     <CardContent className="pt-6">
                       <div className="text-center py-8">
@@ -174,7 +210,7 @@ export default function Dashboard() {
                   </Card>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {bots.map((bot) => (
+                    {incompleteBots.map((bot) => (
                       <Card key={bot.id} className="hover:shadow-lg transition-shadow">
                         <CardContent className="pt-6">
                           <div className="flex items-center justify-between mb-4">
@@ -209,27 +245,39 @@ export default function Dashboard() {
                             </div>
                           </div>
                           
-                          <div className="flex space-x-2">
+                          <div className="space-y-2">
+                            <div className="flex space-x-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="flex-1"
+                                onClick={() => setShowSwapModal(true)}
+                                data-testid={`button-view-details-${bot.id}`}
+                              >
+                                Chi tiết
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant={bot.isActive ? "destructive" : "default"}
+                                onClick={() => toggleBotMutation.mutate({ 
+                                  botId: bot.id, 
+                                  action: bot.isActive ? 'stop' : 'start' 
+                                })}
+                                disabled={toggleBotMutation.isPending}
+                                data-testid={`button-toggle-bot-${bot.id}`}
+                              >
+                                {toggleBotMutation.isPending ? "Đang xử lý..." : bot.isActive ? "Dừng" : "Tiếp tục"}
+                              </Button>
+                            </div>
                             <Button
                               size="sm"
                               variant="outline"
-                              className="flex-1"
-                              onClick={() => setShowSwapModal(true)}
-                              data-testid={`button-view-details-${bot.id}`}
+                              className="w-full border-amber-500 text-amber-600 hover:bg-amber-50"
+                              onClick={() => setBotToComplete(bot.id)}
+                              data-testid={`button-complete-bot-${bot.id}`}
                             >
-                              Chi tiết
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant={bot.isActive ? "destructive" : "default"}
-                              onClick={() => toggleBotMutation.mutate({ 
-                                botId: bot.id, 
-                                action: bot.isActive ? 'stop' : 'start' 
-                              })}
-                              disabled={toggleBotMutation.isPending}
-                              data-testid={`button-toggle-bot-${bot.id}`}
-                            >
-                              {toggleBotMutation.isPending ? "Đang xử lý..." : bot.isActive ? "Dừng" : "Khởi động"}
+                              <i className="fas fa-check-circle mr-2"></i>
+                              Hoàn tất
                             </Button>
                           </div>
                         </CardContent>
@@ -243,21 +291,21 @@ export default function Dashboard() {
               <div className="max-w-6xl mx-auto">
                 <div className="mb-8">
                   <h2 className="text-2xl font-bold text-foreground mb-2">Lịch sử giao dịch</h2>
-                  <p className="text-muted-foreground">Xem lại các giao dịch đã thực hiện</p>
+                  <p className="text-muted-foreground">Lịch sử các bot đã hoàn tất</p>
                 </div>
                 <Card>
                   <CardContent className="pt-6">
-                    {bots.length === 0 ? (
+                    {completedBots.length === 0 ? (
                       <div className="text-center py-8">
                         <i className="fas fa-history text-4xl text-muted-foreground mb-4"></i>
-                        <h3 className="text-lg font-semibold mb-2">Chưa có bot nào</h3>
+                        <h3 className="text-lg font-semibold mb-2">Chưa có bot nào hoàn tất</h3>
                         <p className="text-muted-foreground">
-                          Tạo bot để bắt đầu giao dịch
+                          Bot đã hoàn tất sẽ hiển thị ở đây
                         </p>
                       </div>
                     ) : (
                       <div className="space-y-4">
-                        {bots.map((bot) => (
+                        {completedBots.map((bot) => (
                           <BotTradeHistory key={bot.id} botId={bot.id} botName={bot.name} />
                         ))}
                       </div>
@@ -275,6 +323,29 @@ export default function Dashboard() {
         onClose={() => setShowSwapModal(false)}
         isDemo={isDemo}
       />
+
+      <AlertDialog open={!!botToComplete} onOpenChange={(open) => !open && setBotToComplete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xác nhận hoàn tất bot</AlertDialogTitle>
+            <AlertDialogDescription>
+              Bot sẽ được dừng hoàn toàn và lưu vào lịch sử giao dịch. Bot sẽ biến mất khỏi dashboard sau khi hoàn tất. 
+              Bạn có chắc chắn muốn hoàn tất bot này không?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-complete">Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => botToComplete && completeBotMutation.mutate(botToComplete)}
+              disabled={completeBotMutation.isPending}
+              data-testid="button-confirm-complete"
+              className="bg-amber-500 hover:bg-amber-600"
+            >
+              {completeBotMutation.isPending ? "Đang xử lý..." : "Hoàn tất"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
