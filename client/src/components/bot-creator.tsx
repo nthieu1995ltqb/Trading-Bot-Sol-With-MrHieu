@@ -36,6 +36,7 @@ const createBotSchema = z.object({
   dcaRules: TradingRulesSchema,
   isDemo: z.boolean(),
   autoRestart: z.boolean(),
+  maxRestartCycles: z.number().int().min(1).optional(),
 });
 
 type CreateBotForm = z.infer<typeof createBotSchema>;
@@ -68,6 +69,7 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
       dcaRules: [],
       isDemo: isDemo,
       autoRestart: false,
+      maxRestartCycles: 1,
     },
   });
 
@@ -507,6 +509,32 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                         </FormItem>
                       )}
                     />
+
+                    {form.watch("autoRestart") && (
+                      <FormField
+                        control={form.control}
+                        name="maxRestartCycles"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Số chu kỳ tối đa</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="number"
+                                min="1"
+                                placeholder="VD: 3"
+                                value={field.value || 1}
+                                onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
+                                data-testid="input-max-restart-cycles"
+                              />
+                            </FormControl>
+                            <p className="text-sm text-muted-foreground">
+                              Bot sẽ tự động khởi động lại tối đa {field.value || 1} lần sau khi chốt lời/cắt lỗ
+                            </p>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
                   </div>
                 </CardContent>
               </Card>

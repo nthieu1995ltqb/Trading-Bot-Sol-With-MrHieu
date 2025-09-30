@@ -155,22 +155,67 @@ export class TradingBotService {
     // Check take profit
     if (profitPercent >= parseFloat(bot.takeProfitPercent)) {
       await this.executeSell(bot, tokenData, "SELL");
-      await storage.updateBot(bot.id, { status: "CLOSED", isActive: false, isCompleted: true });
-      await this.saveBotCompletion(bot, tokenData, profitPercent);
-      console.log(`Bot ${bot.id} hit take profit at ${profitPercent.toFixed(2)}%`);
-      this.stopBot(bot.id);
+      await this.handleBotExitOrRestart(bot, tokenData, profitPercent, "take profit");
       return;
     }
     
     // Check stop loss
     if (profitPercent <= -parseFloat(bot.stopLossPercent)) {
       await this.executeSell(bot, tokenData, "SELL");
-      await storage.updateBot(bot.id, { status: "CLOSED", isActive: false, isCompleted: true });
-      await this.saveBotCompletion(bot, tokenData, profitPercent);
-      console.log(`Bot ${bot.id} hit stop loss at ${profitPercent.toFixed(2)}%`);
-      this.stopBot(bot.id);
+      await this.handleBotExitOrRestart(bot, tokenData, profitPercent, "stop loss");
       return;
     }
+  }
+
+  private async handleBotExitOrRestart(bot: TradingBot, tokenData: DexScreenerTokenData, profitPercent: number, reason: string): Promise<void> {
+    // Save completion history for this cycle
+    await this.saveBotCompletion(bot, tokenData, profitPercent);
+    
+    // If autoRestart is disabled, complete the bot
+    if (!bot.autoRestart) {
+      await this.completeBotAndStop(bot, reason);
+      return;
+    }
+    
+    // If autoRestart is enabled, check if we can restart
+    const currentCycle = bot.currentCycle || 1;
+    const maxCycles = bot.maxRestartCycles || 1;
+    
+    if (currentCycle >= maxCycles) {
+      console.log(`Bot ${bot.id} reached max restart cycles (${maxCycles}), completing...`);
+      await this.completeBotAndStop(bot, `${reason} - max cycles reached`);
+      return;
+    }
+    
+    // Restart the bot for next cycle
+    await this.restartBotForNextCycle(bot, currentCycle);
+  }
+
+  private async completeBotAndStop(bot: TradingBot, reason: string): Promise<void> {
+    await storage.updateBot(bot.id, { 
+      status: "CLOSED", 
+      isActive: false, 
+      isCompleted: true 
+    });
+    console.log(`Bot ${bot.id} completed: ${reason}`);
+    this.stopBot(bot.id);
+  }
+
+  private async restartBotForNextCycle(bot: TradingBot, currentCycle: number): Promise<void> {
+    const nextCycle = currentCycle + 1;
+    
+    // Reset bot to WAITING_FOR_ENTRY state for next cycle
+    await storage.updateBot(bot.id, {
+      status: "WAITING_FOR_ENTRY",
+      currentCycle: nextCycle,
+      isActive: true,
+      isCompleted: false
+    });
+    
+    // Clear price tracking for fresh start
+    this.previousPrices.delete(bot.id);
+    
+    console.log(`Bot ${bot.id} restarted for cycle ${nextCycle}/${bot.maxRestartCycles}`);
   }
 
   private async saveBotCompletion(bot: TradingBot, tokenData: DexScreenerTokenData, profitLossPercent: number): Promise<void> {

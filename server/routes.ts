@@ -167,6 +167,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         botData.priceDropTriggerPercent = undefined;
       }
       
+      // Validate autoRestart and maxRestartCycles
+      if (botData.autoRestart && (!botData.maxRestartCycles || botData.maxRestartCycles < 1)) {
+        return res.status(400).json({ 
+          error: 'maxRestartCycles must be at least 1 when autoRestart is enabled' 
+        });
+      }
+      
+      // Set currentCycle to 1 for new bots
+      botData.currentCycle = 1;
+      
       // Use demo user for now
       const userId = await getDemoUserId();
       

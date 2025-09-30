@@ -29,6 +29,9 @@ export const tradingBots = pgTable("trading_bots", {
   dcaRules: jsonb("dca_rules").notNull(),
   isActive: boolean("is_active").default(true),
   isCompleted: boolean("is_completed").default(false),
+  autoRestart: boolean("auto_restart").default(false),
+  maxRestartCycles: integer("max_restart_cycles").default(1),
+  currentCycle: integer("current_cycle").default(1),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => ({
@@ -100,6 +103,9 @@ export const insertBotSchema = createInsertSchema(tradingBots).omit({
   userId: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  maxRestartCycles: z.number().int().min(1).optional(),
+  currentCycle: z.number().int().min(1).optional(),
 });
 
 export const insertTradeSchema = createInsertSchema(tradeHistory).omit({
