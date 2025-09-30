@@ -4,13 +4,20 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronUp } from "lucide-react";
 import { format, formatDistanceToNowStrict } from "date-fns";
 import { vi } from "date-fns/locale";
 
 interface BotDetailModalProps {
   botId: string | null;
   onClose: () => void;
+}
+
+interface DcaOrder {
+  usdtSpent: string;
+  priceUsd: string | null;
+  timestamp: string | null;
+  tokenQuantity: string;
 }
 
 interface BotDetails {
@@ -27,7 +34,7 @@ interface BotDetails {
   cycleHistory: Array<{
     cycleNumber: number;
     entryPrice: string | null;
-    dcaPrices: string[];
+    dcaOrders: DcaOrder[];
     dcaCount: number;
     totalInvested: number;
     pnlPercent: number;
@@ -46,13 +53,27 @@ interface BotDetails {
 
 export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
   const [page, setPage] = useState(1);
+  const [expandedCycles, setExpandedCycles] = useState<Set<number>>(new Set());
 
   // Reset page to 1 when opening a new bot
   useEffect(() => {
     if (botId) {
       setPage(1);
+      setExpandedCycles(new Set());
     }
   }, [botId]);
+
+  const toggleCycleExpand = (cycleNumber: number) => {
+    setExpandedCycles(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(cycleNumber)) {
+        newSet.delete(cycleNumber);
+      } else {
+        newSet.add(cycleNumber);
+      }
+      return newSet;
+    });
+  };
 
   const { data: details, isLoading } = useQuery<BotDetails>({
     queryKey: ['/api/bots', botId, 'details', page],
@@ -208,47 +229,103 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                         </thead>
                         <tbody>
                           {details.cycleHistory.map((cycle) => (
-                            <tr 
-                              key={cycle.cycleNumber} 
-                              className="border-b border-border hover:bg-secondary/50"
-                              data-testid={`cycle-row-${cycle.cycleNumber}`}
-                            >
-                              <td className="py-3 px-2 font-medium">#{cycle.cycleNumber}</td>
-                              <td className="py-3 px-2 text-right text-sm">
-                                ${cycle.entryPrice ? parseFloat(cycle.entryPrice).toFixed(8) : 'N/A'}
-                              </td>
-                              <td className="py-3 px-2 text-right text-sm">
-                                {cycle.dcaCount > 0 ? (
-                                  <div className="space-y-1">
-                                    {cycle.dcaPrices.map((price, idx) => (
-                                      <div key={idx}>DCA{idx + 1}: ${parseFloat(price).toFixed(8)}</div>
-                                    ))}
-                                  </div>
-                                ) : (
-                                  '-'
-                                )}
-                              </td>
-                              <td className="py-3 px-2 text-right text-sm font-semibold">
-                                ${cycle.totalInvested.toFixed(2)}
-                              </td>
-                              <td className="py-3 px-2 text-right">
-                                {cycle.isCompleted ? (
-                                  <span className={`font-bold ${cycle.pnlPercent >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                                    {cycle.pnlPercent >= 0 ? '+' : ''}{cycle.pnlPercent.toFixed(2)}%
-                                  </span>
-                                ) : (
-                                  <span className="text-muted-foreground">-</span>
-                                )}
-                              </td>
-                              <td className="py-3 px-2 text-center">
-                                <Badge 
-                                  variant={cycle.status === 'completed' ? "default" : "secondary"}
-                                  className={cycle.status === 'running' ? "bg-blue-500 hover:bg-blue-600" : ""}
-                                >
-                                  {cycle.status === 'completed' ? "Hoàn tất" : "Đang chạy"}
-                                </Badge>
-                              </td>
-                            </tr>
+                            <>
+                              <tr 
+                                key={cycle.cycleNumber} 
+                                className="border-b border-border hover:bg-secondary/50"
+                                data-testid={`cycle-row-${cycle.cycleNumber}`}
+                              >
+                                <td className="py-3 px-2 font-medium">#{cycle.cycleNumber}</td>
+                                <td className="py-3 px-2 text-right text-sm">
+                                  ${cycle.entryPrice ? parseFloat(cycle.entryPrice).toFixed(8) : 'N/A'}
+                                </td>
+                                <td className="py-3 px-2 text-right text-sm">
+                                  {cycle.dcaCount > 0 ? (
+                                    <button
+                                      onClick={() => toggleCycleExpand(cycle.cycleNumber)}
+                                      className="flex items-center justify-end gap-1 hover:text-primary transition-colors w-full"
+                                      data-testid={`button-toggle-dca-${cycle.cycleNumber}`}
+                                    >
+                                      <span className="font-medium">{cycle.dcaCount} DCA</span>
+                                      {expandedCycles.has(cycle.cycleNumber) ? (
+                                        <ChevronUp className="h-4 w-4" />
+                                      ) : (
+                                        <ChevronDown className="h-4 w-4" />
+                                      )}
+                                    </button>
+                                  ) : (
+                                    '-'
+                                  )}
+                                </td>
+                                <td className="py-3 px-2 text-right text-sm font-semibold">
+                                  ${cycle.totalInvested.toFixed(2)}
+                                </td>
+                                <td className="py-3 px-2 text-right">
+                                  {cycle.isCompleted ? (
+                                    <span className={`font-bold ${cycle.pnlPercent >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                                      {cycle.pnlPercent >= 0 ? '+' : ''}{cycle.pnlPercent.toFixed(2)}%
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted-foreground">-</span>
+                                  )}
+                                </td>
+                                <td className="py-3 px-2 text-center">
+                                  <Badge 
+                                    variant={cycle.status === 'completed' ? "default" : "secondary"}
+                                    className={cycle.status === 'running' ? "bg-blue-500 hover:bg-blue-600" : ""}
+                                  >
+                                    {cycle.status === 'completed' ? "Hoàn tất" : "Đang chạy"}
+                                  </Badge>
+                                </td>
+                              </tr>
+                              
+                              {/* Expanded DCA Details */}
+                              {expandedCycles.has(cycle.cycleNumber) && cycle.dcaOrders.length > 0 && (
+                                <tr key={`${cycle.cycleNumber}-dca-details`}>
+                                  <td colSpan={6} className="p-0">
+                                    <div className="bg-secondary/30 p-4">
+                                      <h4 className="font-semibold text-sm mb-3">Chi tiết DCA - Chu kỳ #{cycle.cycleNumber}</h4>
+                                      <div className="overflow-x-auto">
+                                        <table className="w-full text-sm">
+                                          <thead>
+                                            <tr className="border-b border-border/50">
+                                              <th className="text-left py-2 px-2 font-medium">#</th>
+                                              <th className="text-right py-2 px-2 font-medium">Số tiền (USDT)</th>
+                                              <th className="text-right py-2 px-2 font-medium">Giá</th>
+                                              <th className="text-right py-2 px-2 font-medium">Số coin</th>
+                                              <th className="text-right py-2 px-2 font-medium">Thời gian</th>
+                                            </tr>
+                                          </thead>
+                                          <tbody>
+                                            {cycle.dcaOrders.map((dca, idx) => (
+                                              <tr 
+                                                key={idx} 
+                                                className="border-b border-border/30"
+                                                data-testid={`dca-detail-${cycle.cycleNumber}-${idx}`}
+                                              >
+                                                <td className="py-2 px-2">DCA {idx + 1}</td>
+                                                <td className="py-2 px-2 text-right font-medium">
+                                                  ${parseFloat(dca.usdtSpent).toFixed(2)}
+                                                </td>
+                                                <td className="py-2 px-2 text-right">
+                                                  ${dca.priceUsd ? parseFloat(dca.priceUsd).toFixed(8) : 'N/A'}
+                                                </td>
+                                                <td className="py-2 px-2 text-right">
+                                                  {parseFloat(dca.tokenQuantity).toFixed(4)}
+                                                </td>
+                                                <td className="py-2 px-2 text-right text-muted-foreground">
+                                                  {dca.timestamp ? formatDate(dca.timestamp) : 'N/A'}
+                                                </td>
+                                              </tr>
+                                            ))}
+                                          </tbody>
+                                        </table>
+                                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
+                            </>
                           ))}
                         </tbody>
                       </table>

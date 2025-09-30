@@ -443,7 +443,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const sellEvent = cycleTrades.find(t => t.eventType === 'SELL');
           
           const entryPrice = buyEvents.find(t => t.eventType === 'BUY')?.priceUsd;
-          const dcaPrices = buyEvents.filter(t => t.eventType === 'DCA').map(t => t.priceUsd);
+          
+          // Get detailed DCA orders instead of just prices
+          const dcaOrders = buyEvents.filter(t => t.eventType === 'DCA').map(t => ({
+            usdtSpent: t.usdtSpent || '0',
+            priceUsd: t.priceUsd || null,
+            timestamp: t.timestamp || null,
+            tokenQuantity: t.tokenQuantity || '0',
+          }));
           
           const totalInvested = buyEvents.reduce((sum, t) => 
             sum + parseFloat(t.usdtSpent || '0'), 0
@@ -465,8 +472,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return {
             cycleNumber: cycleNum,
             entryPrice: entryPrice || null,
-            dcaPrices: dcaPrices.filter(p => p !== null),
-            dcaCount: dcaPrices.length,
+            dcaOrders: dcaOrders,
+            dcaCount: dcaOrders.length,
             totalInvested,
             pnlPercent: cyclePnl,
             isCompleted: hasCompleteEvent,
