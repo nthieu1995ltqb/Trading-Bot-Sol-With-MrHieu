@@ -167,10 +167,17 @@ export class TradingBotService {
       return;
     }
     
-    // Calculate required drop for this DCA level
-    // For DCA level N, the drop should be: baseDropPercent * priceStepMultiplier^(N-1)
-    // currentDcaCount tells us how many DCAs we've done, so we need drop for level currentDcaCount+1
-    const requiredDrop = baseDropPercent * Math.pow(priceStepMultiplier, currentDcaCount);
+    // Calculate CUMULATIVE required drop for this DCA level
+    // This ensures each DCA requires progressively more total drop from initial BUY price
+    // DCA 1: baseDropPercent × (M^0) = baseDropPercent
+    // DCA 2: baseDropPercent × (M^0 + M^1) 
+    // DCA 3: baseDropPercent × (M^0 + M^1 + M^2)
+    // This works correctly for M < 1, M = 1, and M > 1
+    let cumulativeMultiplier = 0;
+    for (let i = 0; i <= currentDcaCount; i++) {
+      cumulativeMultiplier += Math.pow(priceStepMultiplier, i);
+    }
+    const requiredDrop = baseDropPercent * cumulativeMultiplier;
     
     // Get INITIAL BUY price from current cycle (not last DCA)
     const trades = await storage.getTradeHistory(bot.id);
