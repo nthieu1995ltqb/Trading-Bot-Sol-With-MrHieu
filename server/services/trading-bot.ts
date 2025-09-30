@@ -172,9 +172,11 @@ export class TradingBotService {
     // currentDcaCount tells us how many DCAs we've done, so we need drop for level currentDcaCount+1
     const requiredDrop = baseDropPercent * Math.pow(priceStepMultiplier, currentDcaCount);
     
-    // Get last buy price (from last BUY or DCA event)
+    // Get INITIAL BUY price from current cycle (not last DCA)
     const trades = await storage.getTradeHistory(bot.id);
-    const buyTrades = trades.filter(t => 
+    const currentCycle = bot.currentCycle ?? 1;
+    const currentCycleTrades = trades.filter(t => t.cycleNumber === currentCycle);
+    const buyTrades = currentCycleTrades.filter(t => 
       (t.eventType === "BUY" || t.eventType === "DCA") && t.priceUsd
     );
     
@@ -183,13 +185,18 @@ export class TradingBotService {
       return;
     }
     
-    // Get the last buy price
-    const lastBuyTrade = buyTrades[buyTrades.length - 1];
-    const lastBuyPrice = parseFloat(lastBuyTrade.priceUsd!);
+    // Get the INITIAL BUY price (first BUY event in current cycle)
+    const initialBuyTrade = buyTrades.find(t => t.eventType === "BUY");
+    if (!initialBuyTrade) {
+      console.log(`Bot ${bot.id} no initial BUY trade found for auto DCA calculation`);
+      return;
+    }
+    
+    const initialBuyPrice = parseFloat(initialBuyTrade.priceUsd!);
     const currentPrice = parseFloat(tokenData.priceUsd);
     
-    // Calculate actual drop from last buy
-    const actualDropPercent = ((lastBuyPrice - currentPrice) / lastBuyPrice) * 100;
+    // Calculate actual drop from INITIAL BUY price
+    const actualDropPercent = ((initialBuyPrice - currentPrice) / initialBuyPrice) * 100;
     
     // Check if price dropped enough for this DCA level
     if (actualDropPercent >= requiredDrop) {
