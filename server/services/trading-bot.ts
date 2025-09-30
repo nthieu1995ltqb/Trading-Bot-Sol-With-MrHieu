@@ -172,7 +172,7 @@ export class TradingBotService {
   }
 
   private evaluateRules(rules: TradingRule[], tokenData: DexScreenerTokenData): boolean {
-    if (!rules || rules.length === 0) return false;
+    if (!rules || rules.length === 0) return true;
 
     let result = true;
     let currentOperator = "AND";
