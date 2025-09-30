@@ -118,6 +118,12 @@ export function BotStatus({ bot }: BotStatusProps) {
           <span>Chế độ:</span>
           <span>{bot.isDemo ? "DEMO" : "Live"}</span>
         </div>
+        <div className="flex justify-between" data-testid={`bot-cycle-info-${bot.id}`}>
+          <span>Chu kì:</span>
+          <span>
+            {bot.currentCycle ?? 1}/{bot.maxRestartCycles === 999999 ? "∞" : (bot.maxRestartCycles ?? 1)}
+          </span>
+        </div>
       </div>
     </div>
   );
