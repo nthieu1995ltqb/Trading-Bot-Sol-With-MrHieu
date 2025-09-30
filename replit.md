@@ -47,6 +47,15 @@ Preferred communication style: Simple, everyday language.
 - `TradingBotService` manages bot lifecycle (start/stop) and executes trading logic
 - Polling-based architecture: bots check conditions every 5 seconds
 - State machine for bot status: WAITING_FOR_ENTRY → ENTERED → DCA_1/2/3 → CLOSED
+- Two-tier condition system:
+  - **Condition 1 (Price Drop Trigger):** Bot tracks price changes every 5 seconds and compares against baseline. Only proceeds to condition 2 if price drops by user-specified percentage (priceDropTriggerPercent)
+  - **Condition 2 (Volume/Transaction Rules):** Traditional rule evaluation (buyRules) checks volume, transaction counts, etc.
+  - Both conditions must pass for entry execution
+- Critical implementation details:
+  - First cycle establishes baseline price (no condition checking)
+  - Bot refetches latest state from database each cycle to prevent stale object bugs
+  - Price tracking state (previousPrices Map) cleaned up on bot stop and after buy
+  - Server-side validation prevents NaN bypass in both POST and PUT routes (0 < priceDropTriggerPercent <= 100)
 - Rule evaluation engine that checks user-defined conditions against live token metrics
 - Demo mode simulates trades without blockchain interaction
 
