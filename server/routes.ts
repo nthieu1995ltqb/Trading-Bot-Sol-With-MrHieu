@@ -442,8 +442,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const buyEvents = cycleTrades.filter(t => t.eventType === 'BUY' || t.eventType === 'DCA');
           const sellEvent = cycleTrades.find(t => t.eventType === 'SELL');
           
-          const entryPrice = buyEvents.find(t => t.eventType === 'BUY')?.priceUsd;
-          
           // Get detailed DCA orders instead of just prices
           const dcaOrders = buyEvents.filter(t => t.eventType === 'DCA').map(t => ({
             usdtSpent: t.usdtSpent || '0',
@@ -458,6 +456,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const totalTokensBought = buyEvents.reduce((sum, t) => 
             sum + parseFloat(t.tokenQuantity || '0'), 0
           );
+          
+          // Calculate average price for this cycle (giá trung bình tất cả BUY + DCA)
+          const avgPrice = totalTokensBought > 0 ? totalInvested / totalTokensBought : 0;
           
           let cyclePnl = 0;
           let sellPrice = null;
@@ -474,7 +475,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           return {
             cycleNumber: cycleNum,
-            entryPrice: entryPrice || null,
+            entryPrice: avgPrice > 0 ? avgPrice.toString() : null,
             sellPrice: sellPrice,
             dcaOrders: dcaOrders,
             dcaCount: dcaOrders.length,
