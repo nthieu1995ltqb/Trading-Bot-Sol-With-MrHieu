@@ -40,18 +40,24 @@ The bot supports flexible cycle configuration in the risk management section (St
 - Fields: `autoRestart` (boolean), `maxRestartCycles` (integer, 999999 = unlimited), `currentCycle` (tracks progress)
 
 ### Bot Detail Modal (September 30, 2025)
-Comprehensive bot analytics modal accessible from both dashboard and sidebar, providing detailed performance metrics and cycle history:
+Comprehensive real-time bot analytics modal accessible from both dashboard and sidebar, providing detailed performance metrics and cycle history with automatic updates:
 
 **Features:**
-- **Current Statistics:** PNL% to current time, total invested USDT, current cycle progress (X/Y or X/∞), DCA count in current cycle (X/Y)
-- **Price Information:** Current token price, average entry price, total tokens held
+- **Current Statistics:** PNL% to current time (calculated from current price vs average entry price), total invested USDT, current cycle progress (X/Y or X/∞), DCA count in current cycle (X/Y)
+- **Price Information:** Current token price from DexScreener, average entry price (calculated from all BUY+DCA orders), total tokens held
 - **Time Tracking:** Creation timestamp (dd-MM-yyyy HH:mm:ss format), multi-unit running time ("X ngày Y giờ Z phút")
-- **Cycle History:** Paginated table (10 cycles per page) showing per-cycle performance with entry price, DCA prices, and completion PNL%
+- **Cycle History:** Paginated table (10 cycles per page) showing per-cycle performance with entry price, DCA prices, completion PNL%, and status badge
+- **Real-time Updates:** Modal automatically refreshes every 3 seconds to show live data
+
+**Calculation Logic:**
+- **Average Entry Price:** Sum(USDT spent on all BUY+DCA) / Sum(tokens received)
+- **PNL%:** ((totalTokens × currentPrice - investedAmount) / investedAmount) × 100
+- **Cycle Status:** "Đang chạy" (blue badge) for current active cycle, "Hoàn tất" (default badge) for completed cycles
 
 **Technical Implementation:**
-- API Endpoint: `GET /api/bots/:id/details?page={page}` aggregates trade data by `cycleNumber`
+- API Endpoint: `GET /api/bots/:id/details?page={page}` aggregates trade data by `cycleNumber`, includes cycle status (running/completed)
 - Database: `trade_history.cycleNumber` field (default: 1) automatically populated from `bot.currentCycle`
-- Frontend: BotDetailModal component with TanStack Query, automatic page reset on bot change
+- Frontend: BotDetailModal component with TanStack Query (refetchInterval: 3000ms), automatic page reset on bot change
 - Integration: Opens from dashboard "Chi tiết" buttons or sidebar bot card clicks
 
 ## External Dependencies
