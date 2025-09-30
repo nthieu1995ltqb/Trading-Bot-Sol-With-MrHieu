@@ -21,7 +21,7 @@ The project uses PostgreSQL, managed by Drizzle ORM, for persistent data storage
 
 ### System Design Choices
 - **UI/UX:** Dark theme with sophisticated color palette, collapsible trade history for improved readability, and real-time updates via WebSockets.
-- **Trading Logic:** State-machine driven bot lifecycle, two-tier entry conditions (price drop + rules), and a sophisticated auto-DCA feature based on exponential multipliers for progressive price drops and order amounts. Trading cycle management allows single-run, unlimited, or custom cycle counts with automatic bot completion after reaching target cycles.
+- **Trading Logic:** State-machine driven bot lifecycle, two-tier entry conditions (price drop + rules), and a sophisticated auto-DCA feature based on **cumulative multipliers** for progressive price drops and order amounts. Each DCA level requires a cumulatively increasing total price drop from the initial BUY price, ensuring proper sequencing regardless of multiplier value (< 1, = 1, or > 1). Trading cycle management allows single-run, unlimited, or custom cycle counts with automatic bot completion after reaching target cycles.
 - **Scalability:** WebSocket for real-time updates, server-side caching of DexScreener data, and efficient database indexing.
 - **Internationalization:** Vietnamese language interface.
 
