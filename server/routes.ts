@@ -309,23 +309,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       
-      // Check if bot was active before stopping (for idempotency)
-      const bot = await storage.getBot(id);
-      const wasActive = bot?.isActive ?? false;
-      
       const success = await tradingBotService.stopBot(id);
       
       if (!success) {
         return res.status(400).json({ error: 'Failed to stop bot' });
-      }
-      
-      // Only create trade history if bot was actually active (prevent duplicates)
-      if (wasActive) {
-        await storage.createTradeEvent({
-          botId: id,
-          eventType: 'STOP',
-          note: 'Bot dừng thủ công bởi người dùng'
-        });
       }
       
       broadcast({
