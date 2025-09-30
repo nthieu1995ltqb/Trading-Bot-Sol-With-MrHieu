@@ -155,7 +155,8 @@ export class TradingBotService {
     // Check take profit
     if (profitPercent >= parseFloat(bot.takeProfitPercent)) {
       await this.executeSell(bot, tokenData, "SELL");
-      await storage.updateBot(bot.id, { status: "CLOSED", isActive: false });
+      await storage.updateBot(bot.id, { status: "CLOSED", isActive: false, isCompleted: true });
+      await this.saveBotCompletion(bot, tokenData, profitPercent);
       console.log(`Bot ${bot.id} hit take profit at ${profitPercent.toFixed(2)}%`);
       this.stopBot(bot.id);
       return;
@@ -164,10 +165,47 @@ export class TradingBotService {
     // Check stop loss
     if (profitPercent <= -parseFloat(bot.stopLossPercent)) {
       await this.executeSell(bot, tokenData, "SELL");
-      await storage.updateBot(bot.id, { status: "CLOSED", isActive: false });
+      await storage.updateBot(bot.id, { status: "CLOSED", isActive: false, isCompleted: true });
+      await this.saveBotCompletion(bot, tokenData, profitPercent);
       console.log(`Bot ${bot.id} hit stop loss at ${profitPercent.toFixed(2)}%`);
       this.stopBot(bot.id);
       return;
+    }
+  }
+
+  private async saveBotCompletion(bot: TradingBot, tokenData: DexScreenerTokenData, profitLossPercent: number): Promise<void> {
+    try {
+      // Calculate total invested (sum of all buy trades)
+      const trades = await storage.getTradeHistory(bot.id);
+      const buyTrades = trades.filter(t => 
+        (t.eventType === "BUY" || t.eventType === "DCA") && 
+        t.usdtSpent
+      );
+      
+      const totalInvested = buyTrades.reduce((sum, trade) => 
+        sum + parseFloat(trade.usdtSpent!), 0
+      );
+      
+      // Calculate final value (total tokens * current price)
+      const totalTokens = await this.calculateTotalTokens(bot.id);
+      const currentPrice = parseFloat(tokenData.priceUsd);
+      const finalValue = totalTokens * currentPrice;
+      
+      // Save completion history
+      await storage.createBotCompletion({
+        botId: bot.id,
+        userId: bot.userId,
+        botName: bot.name,
+        tokenSymbol: bot.tokenSymbol || tokenData.baseToken.symbol,
+        tokenName: bot.tokenName || tokenData.baseToken.name,
+        profitLossPercent: profitLossPercent.toFixed(2),
+        totalInvested: totalInvested.toFixed(8),
+        finalValue: finalValue.toFixed(8),
+      });
+      
+      console.log(`Saved completion history for bot ${bot.id}: ${profitLossPercent > 0 ? 'Profit' : 'Loss'} ${Math.abs(profitLossPercent).toFixed(2)}%`);
+    } catch (error) {
+      console.error(`Error saving bot completion for ${bot.id}:`, error);
     }
   }
 
