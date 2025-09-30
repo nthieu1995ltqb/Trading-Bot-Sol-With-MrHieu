@@ -205,3 +205,23 @@ Preferred communication style: Simple, everyday language.
 - API routes: POST /api/wallet/demo/balances, GET /api/bots/completion-history
 - Frontend uses shared TypeScript types from @shared/schema for type safety
 - All components include data-testid attributes for automated testing
+
+### Collapsible Trade History UI Enhancement
+
+**Feature:** Trade history entries now display in a collapsible format for improved UX and cleaner interface.
+
+**Implementation:**
+- Each trade event shows in collapsed state by default with: event type, timestamp, price (if available), and truncated note
+- Click to expand reveals full details: Giá (Price), Số lượng token (Quantity), USDT chi tiêu (Spent), TX Hash, Ghi chú (Note)
+- Color-coded backgrounds per event type: BUY (green), DCA (blue), SELL (orange), STOP/COMPLETE (gray)
+- Chevron icon (ChevronDown/ChevronUp) indicates expand/collapse state
+- For events without trade data (STOP/COMPLETE), displays "Không có dữ liệu giao dịch" message
+- Uses shadcn/ui Collapsible component with controlled state
+- Null-safe checks (`!= null`) prevent misclassifying valid zero values
+- Data-testid attributes added for all detail fields to enable precise UI testing
+
+**UX Improvements:**
+- Reduced visual clutter with collapsed entries
+- Quick scan of event types and timestamps
+- Expand only when detailed information is needed
+- Hover state on collapsible triggers for better interactivity
