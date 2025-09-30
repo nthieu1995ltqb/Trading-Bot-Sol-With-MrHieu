@@ -64,10 +64,19 @@ Preferred communication style: Simple, everyday language.
 **Database Schema (PostgreSQL via Drizzle ORM):**
 - `users` table: Authentication (username/password, UUID primary keys)
 - `trading_bots` table: Bot configuration including chain/pair, rules, investment amounts, status
+  - Added `isCompleted` boolean flag to track bot completion state
 - `trade_history` table: Audit log of all trading events (BUY, DCA, SELL, STOP)
   - Supports nullable priceUsd, tokenQuantity, usdtSpent for STOP events
   - Added "note" field for event details (e.g., reason for manual stop)
 - `demo_wallets` table: Virtual balances for demo trading (USDT, SOL, USDC)
+- `demo_wallet_balances` table: Custom token balances for demo wallets
+  - Stores tokenAddress, tokenSymbol, tokenName, and balance
+  - Unique constraint on (userId, tokenAddress) for data integrity
+  - Indexed on userId for performance
+- `bot_completion_history` table: Historical record of completed bots
+  - Tracks botName, tokenSymbol, profitLossPercent, totalInvested, finalValue
+  - Indexed on userId and completedAt for efficient queries
+  - CASCADE deletes when bot or user is removed
 
 **Design Rationale:**
 - Drizzle chosen for type-safe queries and schema-first approach
@@ -168,3 +177,31 @@ Preferred communication style: Simple, everyday language.
 - No type="submit" buttons anywhere in the form, giving complete control over submission timing
 
 **Result:** Users can now successfully navigate through all 4 steps and customize TP/SL values before bot creation.
+
+### Demo Mode Enhancements - Custom Token Balances & Completion History
+
+**New Features Added:**
+
+1. **Custom Token Balances for Demo Wallet:**
+   - Users can now add any Solana token to their demo wallet by entering the token address
+   - DexScreener integration auto-populates token symbol and name when available
+   - Manual entry option if token is not found on DexScreener
+   - Numeric validation ensures positive balance values
+   - Unique constraint prevents duplicate tokens per user
+   - UI shows USDT balance + count of custom tokens
+
+2. **Bot Completion History Tracking:**
+   - Automatic completion history saved when bots hit take profit or stop loss targets
+   - Historical records include: bot name, token symbol, profit/loss %, total invested, final value
+   - New completion history table in history view displays all completed bot performance
+   - Color-coded badges: green for profits, red for losses
+   - Date formatting in Vietnamese locale (dd/MM/yyyy HH:mm)
+   - Cache invalidation ensures real-time updates when bots complete
+
+**Implementation Details:**
+- Added `demo_wallet_balances` table with proper indexing and unique constraints
+- Added `bot_completion_history` table with CASCADE deletes
+- Trading bot service automatically saves completion data on TP/SL triggers
+- API routes: POST /api/wallet/demo/balances, GET /api/bots/completion-history
+- Frontend uses shared TypeScript types from @shared/schema for type safety
+- All components include data-testid attributes for automated testing
