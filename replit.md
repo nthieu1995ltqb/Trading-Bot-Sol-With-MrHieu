@@ -46,7 +46,8 @@ Comprehensive real-time bot analytics modal accessible from both dashboard and s
 - **Current Statistics:** PNL% to current time (calculated from current price vs average entry price), total invested USDT, current cycle progress (X/Y or X/∞), DCA count in current cycle (X/Y)
 - **Price Information:** Current token price from DexScreener, average entry price (calculated from all BUY+DCA orders), total tokens held
 - **Time Tracking:** Creation timestamp (dd-MM-yyyy HH:mm:ss format), multi-unit running time ("X ngày Y giờ Z phút")
-- **Cycle History:** Paginated table (10 cycles per page) showing per-cycle performance with entry price, DCA prices, completion PNL%, and status badge
+- **Cycle History:** Paginated table (10 cycles per page) showing per-cycle performance with entry price, collapsible DCA section, total invested, completion PNL%, and status badge
+- **Collapsible DCA Details:** Each cycle with DCA orders displays a collapsible button showing count (e.g., "2 DCA"). When expanded, reveals detailed table with: DCA number, amount spent (USDT), price, tokens acquired, and timestamp. Multiple cycles can be expanded simultaneously.
 - **Real-time Updates:** Modal automatically refreshes every 3 seconds to show live data
 
 **Calculation Logic:**
@@ -55,9 +56,9 @@ Comprehensive real-time bot analytics modal accessible from both dashboard and s
 - **Cycle Status:** "Đang chạy" (blue badge) for current active cycle, "Hoàn tất" (default badge) for completed cycles
 
 **Technical Implementation:**
-- API Endpoint: `GET /api/bots/:id/details?page={page}` aggregates trade data by `cycleNumber`, includes cycle status (running/completed)
+- API Endpoint: `GET /api/bots/:id/details?page={page}` aggregates trade data by `cycleNumber`, includes cycle status (running/completed) and detailed dcaOrders array with full order information
 - Database: `trade_history.cycleNumber` field (default: 1) automatically populated from `bot.currentCycle`
-- Frontend: BotDetailModal component with TanStack Query (refetchInterval: 3000ms), automatic page reset on bot change
+- Frontend: BotDetailModal component with TanStack Query (refetchInterval: 3000ms), expandable DCA rows managed via `expandedCycles` state, automatic page reset on bot change
 - Integration: Opens from dashboard "Chi tiết" buttons or sidebar bot card clicks
 
 ## External Dependencies
