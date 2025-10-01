@@ -51,6 +51,46 @@ Replaces the previous chart visualization system with a comprehensive real-time 
 - Configurable intervals (1s-1d) allow users to balance real-time updates with API rate limits
 - TTL parameter ensures backend cache respects frontend refresh requirements
 
+### Trading Conditions Panel (October 1, 2025)
+Centralized rule configuration system integrated into the Token Dashboard for defining buy/entry conditions (Condition 2):
+
+**Features:**
+- **Default Conditions:** Pre-configured with proven trading rules including transaction volume thresholds, buy/sell pressure analysis, positive price momentum checks, volume requirements, liquidity minimums, and market cap filters
+- **Advanced Rule Types:** Supports three rule comparison modes:
+  - **Value Comparison:** Traditional metric vs static value (e.g., `volume_m5 > 5000`)
+  - **Field Comparison:** Metric vs another metric (e.g., `txns_m5_buys > txns_m5_sells`)
+  - **Sum Operations:** Sum of two metrics vs value (e.g., `txns_m5_buys + txns_m5_sells > 10`)
+- **LocalStorage Persistence:** Conditions automatically saved and restored across sessions
+- **Bot Integration:** BotCreator automatically inherits conditions from panel, eliminating manual rule configuration
+- **Metric Catalog:** Comprehensive metric selection including transactions (buys/sells by timeframe), volume, price changes, liquidity, and market data
+
+**Default Trading Rules:**
+1. Total M5 transactions (buy+sell) > 10
+2. M5 buys > M5 sells
+3. H1 buys > H1 sells
+4. H6 buys > H6 sells
+5. H24 buys > H24 sells
+6. M5 price change > 0%
+7. H1 price change > 0% AND < 60%
+8. H6 price change > 0%
+9. H24 price change > 0%
+10. M5 volume > $5,000
+11. Liquidity > $10,000
+12. Market Cap > $100,000
+
+**Technical Implementation:**
+- Component: `TradingConditionsPanel` in `client/src/components/trading-conditions-panel.tsx`
+- Schema: Extended `TradingRuleSchema` with `compareToMetric` and `sumWithMetric` optional fields
+- Backend: `evaluateRule` function in `TradingBotService` handles all three rule types with proper metric resolution
+- Validation: Frontend ensures mutual exclusivity between value/compareToMetric/sumWithMetric modes
+- Storage: Rules stored as JSON in localStorage key `tradingConditions`, parsed with fallback to defaults
+
+**Design Rationale:**
+- Centralizes condition management on dashboard where users monitor real-time metrics
+- Advanced rule types enable sophisticated strategies (e.g., buy pressure analysis, momentum confirmation)
+- Default values provide battle-tested starting point for new traders
+- Auto-inheritance eliminates repetitive configuration in bot creation wizard
+
 ### Trading Cycle Management
 The bot supports flexible cycle configuration in the risk management section (Step 4):
 - **Single Cycle:** Bot runs once and stops after hitting take profit or stop loss
