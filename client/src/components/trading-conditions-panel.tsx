@@ -75,6 +75,8 @@ export function TradingConditionsPanel() {
 
   useEffect(() => {
     localStorage.setItem('tradingConditions', JSON.stringify(conditions));
+    // Dispatch custom event for same-tab updates
+    window.dispatchEvent(new CustomEvent('tradingConditionsChanged'));
   }, [conditions]);
 
   const resetToDefault = () => {
