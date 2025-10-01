@@ -125,6 +125,31 @@ Comprehensive real-time bot analytics modal accessible from both dashboard and s
 - Frontend: BotDetailModal component with TanStack Query (refetchInterval: 3000ms), expandable DCA rows managed via `expandedCycles` state, automatic page reset on bot change
 - Integration: Opens from dashboard "Chi tiết" buttons or sidebar bot card clicks
 
+### Bot Monitoring & Entry Conditions (October 1, 2025)
+Real-time monitoring feature allowing users to track specific bot's entry conditions directly on the main dashboard:
+
+**Features:**
+- **Monitor Button:** "Theo dõi" button in BotStatus component to start monitoring any active bot
+- **Automatic Token Display:** Clicking monitor button automatically loads bot's token pair on TokenDashboard
+- **Entry Conditions Panel:** Shows both Condition 1 (price drop) and Condition 2 (trading rules) with visual feedback
+- **Condition 1 Display:** Maps bot timeframe to appropriate price change metric (5s→m5, 1m→h1, 5m→h6), highlights green when price drop detected (negative change)
+- **Condition 2 Display:** Evaluates all trading rules from TradingConditionsPanel, highlights when all rules satisfied
+- **Overall Status:** Shows "Sẵn sàng vào lệnh" (Ready to enter) only when BOTH conditions are met
+- **Real-time Updates:** Conditions re-evaluate automatically with each token data refresh
+
+**Technical Implementation:**
+- Component: `EntryConditionsMonitor` in `client/src/components/entry-conditions-monitor.tsx`
+- State Flow: BotStatus onMonitorClick → sets searchPairId and selectedBotId → TokenDashboard fetches token → EntryConditionsMonitor renders with bot+tokenData
+- Condition Evaluation: Reuses existing `evaluateAllRules` from ruleEvaluator.ts for Condition 2
+- Visual Design: Category-specific gradient highlights (green for Condition 1, blue for Condition 2) with check/X icons
+- Integration: Displayed between TokenDashboard and bot status tabs when bot is monitored
+
+**Design Rationale:**
+- Enables users to focus on specific bot's entry readiness without switching views
+- Timeframe-to-metric mapping ensures Condition 1 aligns with bot's polling interval
+- Gradient highlights provide instant visual feedback for condition status
+- Combines both entry conditions in single unified display for easy monitoring
+
 ## External Dependencies
 
 - **DexScreener API:** Used for fetching real-time token pair data (price, volume, transactions, liquidity). Development mode includes mock data fallback.
