@@ -237,7 +237,7 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                                 key={cycle.cycleNumber} 
                                 className={`border-b border-border transition-colors ${
                                   expandedCycles.has(cycle.cycleNumber) 
-                                    ? 'bg-secondary/70 hover:bg-secondary/80' 
+                                    ? 'bg-blue-500/20 hover:bg-blue-500/30' 
                                     : 'hover:bg-secondary/50'
                                 }`}
                                 data-testid={`cycle-row-${cycle.cycleNumber}`}
