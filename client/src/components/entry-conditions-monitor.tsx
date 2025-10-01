@@ -193,7 +193,8 @@ export function EntryConditionsMonitor({ botId }: EntryConditionsMonitorProps) {
                 </div>
                 <Progress 
                   value={rulesProgress} 
-                  className="h-2"
+                  className="h-2 bg-gray-700"
+                  indicatorClassName="bg-blue-500"
                   data-testid="condition-2-progress"
                 />
               </>
