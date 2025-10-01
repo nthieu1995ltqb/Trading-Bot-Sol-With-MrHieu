@@ -297,7 +297,7 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                               {expandedCycles.has(cycle.cycleNumber) && cycle.dcaOrders.length > 0 && (
                                 <tr key={`${cycle.cycleNumber}-dca-details`}>
                                   <td colSpan={7} className="p-0">
-                                    <div className="bg-secondary/30 p-4">
+                                    <div className="bg-blue-500/15 p-4">
                                       <h4 className="font-semibold text-sm mb-3">Chi tiết DCA - Chu kỳ #{cycle.cycleNumber}</h4>
                                       <div className="overflow-x-auto">
                                         <table className="w-full text-sm">
