@@ -82,6 +82,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/candles/:chainId/:pairId', async (req, res) => {
+    try {
+      const { chainId, pairId } = req.params;
+      const { timeframe = '5s' } = req.query;
+      
+      // Validate timeframe
+      if (timeframe !== '5s' && timeframe !== '1m' && timeframe !== '5m') {
+        return res.status(400).json({ error: 'Invalid timeframe. Must be 5s, 1m, or 5m' });
+      }
+      
+      const candles = await dexScreenerService.getCandles(chainId, pairId, timeframe as '5s' | '1m' | '5m');
+      res.json(candles);
+    } catch (error) {
+      console.error('Error fetching candles:', error);
+      res.status(500).json({ error: 'Failed to fetch candles' });
+    }
+  });
+
   // Jupiter API routes
   app.get('/api/jupiter/quote', async (req, res) => {
     try {

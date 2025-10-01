@@ -183,6 +183,16 @@ export const TradingRulesSchema = z.array(TradingRuleSchema);
 export type TradingRule = z.infer<typeof TradingRuleSchema>;
 export type TradingRules = z.infer<typeof TradingRulesSchema>;
 
+// Candle/OHLC data types
+export interface CandleData {
+  time: number; // Unix timestamp
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
 // DexScreener API types
 export interface DexScreenerTokenData {
   chainId: string;
