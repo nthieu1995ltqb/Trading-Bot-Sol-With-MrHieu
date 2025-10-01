@@ -97,14 +97,43 @@ export class TradingBotService {
   }
 
   private async checkEntryConditions(bot: TradingBot, tokenData: DexScreenerTokenData): Promise<void> {
-    const buyRules = bot.buyRules as TradingRule[];
+    const currentPrice = parseFloat(tokenData.priceUsd);
+    const lastPrice = bot.lastCheckedPrice ? parseFloat(bot.lastCheckedPrice) : null;
+    const minDropPercent = bot.minPriceDropPercent ? parseFloat(bot.minPriceDropPercent) : 0;
     
-    // Check buy rules (volume, txns, etc.)
-    if (this.evaluateRules(buyRules, tokenData)) {
-      await this.executeBuy(bot, tokenData, "BUY");
-      await storage.updateBot(bot.id, { status: "ENTERED" });
-      console.log(`Bot ${bot.id} entered position at $${tokenData.priceUsd}`);
+    // Always update lastCheckedPrice for next cycle
+    await storage.updateBot(bot.id, { lastCheckedPrice: currentPrice.toString() });
+    
+    // If this is first check (no lastPrice), skip entry check this cycle
+    if (lastPrice === null) {
+      console.log(`Bot ${bot.id} first check - storing price $${currentPrice}, will check entry next cycle`);
+      return;
     }
+    
+    // Calculate price drop percentage
+    const priceDropPercent = ((lastPrice - currentPrice) / lastPrice) * 100;
+    
+    // CONDITION 1: Check if price dropped enough
+    if (priceDropPercent < minDropPercent) {
+      console.log(`Bot ${bot.id} Condition 1 FAIL - price change: ${priceDropPercent.toFixed(2)}% (required: ${minDropPercent}%)`);
+      return;
+    }
+    
+    console.log(`Bot ${bot.id} Condition 1 PASS - price dropped ${priceDropPercent.toFixed(2)}% (required: ${minDropPercent}%)`);
+    
+    // CONDITION 2: Check buy rules
+    const buyRules = bot.buyRules as TradingRule[];
+    if (!this.evaluateRules(buyRules, tokenData)) {
+      console.log(`Bot ${bot.id} Condition 2 FAIL - trading rules not satisfied`);
+      return;
+    }
+    
+    console.log(`Bot ${bot.id} Condition 2 PASS - all trading rules satisfied`);
+    
+    // Both conditions passed - execute buy
+    await this.executeBuy(bot, tokenData, "BUY");
+    await storage.updateBot(bot.id, { status: "ENTERED" });
+    console.log(`Bot ${bot.id} entered position at $${tokenData.priceUsd}`);
   }
 
   private async checkDcaConditions(bot: TradingBot, tokenData: DexScreenerTokenData): Promise<void> {

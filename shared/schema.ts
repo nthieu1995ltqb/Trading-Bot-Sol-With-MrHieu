@@ -31,6 +31,8 @@ export const tradingBots = pgTable("trading_bots", {
   dcaBaseDropPercent: decimal("dca_base_drop_percent", { precision: 5, scale: 2 }),
   dcaPriceStepMultiplier: decimal("dca_price_step_multiplier", { precision: 6, scale: 4 }),
   dcaMoneyMultiplier: decimal("dca_money_multiplier", { precision: 6, scale: 4 }),
+  minPriceDropPercent: decimal("min_price_drop_percent", { precision: 5, scale: 2 }),
+  lastCheckedPrice: decimal("last_checked_price", { precision: 18, scale: 8 }),
   isActive: boolean("is_active").default(true),
   isCompleted: boolean("is_completed").default(false),
   autoRestart: boolean("auto_restart").default(false),
@@ -126,6 +128,10 @@ export const insertBotSchema = createInsertSchema(tradingBots).omit({
     const num = parseFloat(val);
     return !isNaN(num) && num >= 1 && num <= 10;
   }, { message: "Money multiplier must be between 1 and 10" }),
+  minPriceDropPercent: z.string().refine((val) => {
+    const num = parseFloat(val);
+    return !isNaN(num) && num >= 0.1 && num <= 50;
+  }, { message: "Min price drop must be between 0.1 and 50" }),
 });
 
 export const updateBotSchema = insertBotSchema.partial().strict();
