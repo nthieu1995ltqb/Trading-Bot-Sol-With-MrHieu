@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { usePhantomWallet } from "@/hooks/use-phantom-wallet";
-import { DemoWallet, DemoWalletBalance } from "@shared/schema";
+import { DemoWallet } from "@shared/schema";
 import {
   Dialog,
   DialogContent,
@@ -24,115 +24,60 @@ interface WalletConnectorProps {
 export function WalletConnector({ isDemo }: WalletConnectorProps) {
   const { isConnected, connect, disconnect, publicKey } = usePhantomWallet();
   const [isConnecting, setIsConnecting] = useState(false);
-  const [showAddTokenDialog, setShowAddTokenDialog] = useState(false);
-  const [tokenAddress, setTokenAddress] = useState("");
-  const [tokenSymbol, setTokenSymbol] = useState("");
-  const [tokenName, setTokenName] = useState("");
-  const [balance, setBalance] = useState("");
-  const [isFetchingTokenInfo, setIsFetchingTokenInfo] = useState(false);
+  const [showAddUsdtDialog, setShowAddUsdtDialog] = useState(false);
+  const [usdtAmount, setUsdtAmount] = useState("");
   const { toast } = useToast();
-
-  const fetchTokenInfo = async (address: string) => {
-    if (!address || address.length < 32) return; // Solana addresses are 32-44 chars
-    
-    setIsFetchingTokenInfo(true);
-    try {
-      // Try searching on Solana mainnet
-      const response = await fetch(`/api/search/solana/${address}`);
-      if (response.ok) {
-        const results = await response.json();
-        if (results.pairs && results.pairs.length > 0) {
-          const pair = results.pairs[0];
-          // Check if the address matches baseToken or quoteToken
-          const isBase = pair.baseToken.address.toLowerCase() === address.toLowerCase();
-          const token = isBase ? pair.baseToken : pair.quoteToken;
-          
-          setTokenSymbol(token.symbol || "");
-          setTokenName(token.name || "");
-          toast({
-            title: "Thành công",
-            description: `Đã tìm thấy token: ${token.symbol}`,
-          });
-        } else {
-          toast({
-            title: "Không tìm thấy",
-            description: "Không tìm thấy thông tin token. Vui lòng nhập thủ công.",
-          });
-        }
-      }
-    } catch (error) {
-      console.error("Error fetching token info:", error);
-      toast({
-        title: "Lỗi",
-        description: "Không thể tìm thông tin token. Vui lòng nhập thủ công.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsFetchingTokenInfo(false);
-    }
-  };
 
   const { data: demoWallet } = useQuery<DemoWallet>({
     queryKey: ["/api/wallet/demo"],
     enabled: isDemo,
   });
 
-  const { data: customBalances = [] } = useQuery<DemoWalletBalance[]>({
-    queryKey: ["/api/wallet/demo/balances"],
-    enabled: isDemo,
-  });
-
-  const addTokenMutation = useMutation({
-    mutationFn: async (data: { tokenAddress: string; tokenSymbol: string; tokenName: string; balance: string }) => {
-      return await apiRequest('POST', '/api/wallet/demo/balances', data);
+  const addUsdtMutation = useMutation({
+    mutationFn: async (amount: number) => {
+      const currentBalance = parseFloat(demoWallet?.usdtBalance || "0");
+      const newBalance = currentBalance + amount;
+      return await apiRequest('PUT', '/api/wallet/demo', { usdtBalance: newBalance.toString() });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/wallet/demo/balances'] });
-      setShowAddTokenDialog(false);
-      setTokenAddress("");
-      setTokenSymbol("");
-      setTokenName("");
-      setBalance("");
+      queryClient.invalidateQueries({ queryKey: ['/api/wallet/demo'] });
+      setShowAddUsdtDialog(false);
+      setUsdtAmount("");
       toast({
         title: "Thành công",
-        description: "Đã thêm token vào ví demo",
+        description: "Đã nạp USDT vào ví demo",
       });
     },
     onError: (error: any) => {
       toast({
         title: "Lỗi",
-        description: error.message || "Không thể thêm token",
+        description: error.message || "Không thể nạp USDT",
         variant: "destructive",
       });
     },
   });
 
-  const handleAddToken = () => {
-    if (!tokenAddress || !tokenSymbol || !balance) {
+  const handleAddUsdt = () => {
+    if (!usdtAmount) {
       toast({
         title: "Lỗi",
-        description: "Vui lòng điền đầy đủ thông tin",
+        description: "Vui lòng nhập số tiền",
         variant: "destructive",
       });
       return;
     }
 
-    const balanceNum = parseFloat(balance);
-    if (isNaN(balanceNum) || balanceNum <= 0) {
+    const amount = parseFloat(usdtAmount);
+    if (isNaN(amount) || amount <= 0) {
       toast({
         title: "Lỗi",
-        description: "Số dư phải là số dương",
+        description: "Số tiền phải lớn hơn 0",
         variant: "destructive",
       });
       return;
     }
 
-    addTokenMutation.mutate({
-      tokenAddress: tokenAddress.trim(),
-      tokenSymbol: tokenSymbol.trim().toUpperCase(),
-      tokenName: tokenName.trim() || tokenSymbol.trim(),
-      balance: balanceNum.toString(),
-    });
+    addUsdtMutation.mutate(amount);
   };
 
   const handleConnect = async () => {
@@ -166,111 +111,63 @@ export function WalletConnector({ isDemo }: WalletConnectorProps) {
             <i className="fas fa-wallet text-white text-sm"></i>
           </div>
           <div>
-            <p className="text-sm font-medium" data-testid="wallet-address">Demo Wallet</p>
+            <p className="text-sm font-medium" data-testid="wallet-address">Ví Demo</p>
             <p className="text-xs text-muted-foreground" data-testid="wallet-balance">
               USDT: ${demoWallet && demoWallet.usdtBalance ? formatBalance(demoWallet.usdtBalance) : "10,000"}
-              {customBalances.length > 0 && ` +${customBalances.length} token`}
             </p>
           </div>
         </div>
 
-        <Dialog open={showAddTokenDialog} onOpenChange={setShowAddTokenDialog}>
+        <Dialog open={showAddUsdtDialog} onOpenChange={setShowAddUsdtDialog}>
           <DialogTrigger asChild>
             <Button
               size="sm"
               variant="outline"
-              data-testid="button-add-token"
+              data-testid="button-add-usdt"
             >
               <Plus className="h-4 w-4 mr-1" />
-              Thêm Token
+              Nạp USDT
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Thêm Token vào Ví Demo</DialogTitle>
+              <DialogTitle>Nạp USDT vào Ví Demo</DialogTitle>
               <DialogDescription>
-                Nhập địa chỉ token và số dư bạn muốn thêm vào ví demo
+                Nhập số tiền USDT bạn muốn nạp vào ví demo
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label htmlFor="token-address">Địa chỉ Token *</Label>
-                <div className="flex space-x-2">
-                  <Input
-                    id="token-address"
-                    placeholder="VD: EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
-                    value={tokenAddress}
-                    onChange={(e) => setTokenAddress(e.target.value)}
-                    data-testid="input-token-address"
-                    className="flex-1"
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => fetchTokenInfo(tokenAddress)}
-                    disabled={!tokenAddress || isFetchingTokenInfo}
-                    data-testid="button-fetch-token-info"
-                  >
-                    {isFetchingTokenInfo ? (
-                      <>
-                        <i className="fas fa-spinner fa-spin mr-2"></i>
-                        Đang tìm...
-                      </>
-                    ) : (
-                      <>
-                        <i className="fas fa-search mr-2"></i>
-                        Tìm Token
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="token-symbol">Symbol Token *</Label>
+                <Label htmlFor="usdt-amount">Số tiền USDT *</Label>
                 <Input
-                  id="token-symbol"
-                  placeholder="VD: USDC"
-                  value={tokenSymbol}
-                  onChange={(e) => setTokenSymbol(e.target.value)}
-                  data-testid="input-token-symbol"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="token-name">Tên Token (tùy chọn)</Label>
-                <Input
-                  id="token-name"
-                  placeholder="VD: USD Coin"
-                  value={tokenName}
-                  onChange={(e) => setTokenName(e.target.value)}
-                  data-testid="input-token-name"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="balance">Số dư *</Label>
-                <Input
-                  id="balance"
+                  id="usdt-amount"
                   type="number"
                   placeholder="VD: 1000"
-                  value={balance}
-                  onChange={(e) => setBalance(e.target.value)}
-                  data-testid="input-token-balance"
+                  value={usdtAmount}
+                  onChange={(e) => setUsdtAmount(e.target.value)}
+                  data-testid="input-usdt-amount"
+                  min="0"
+                  step="0.01"
                 />
+                <p className="text-xs text-muted-foreground">
+                  Số dư hiện tại: ${demoWallet && demoWallet.usdtBalance ? formatBalance(demoWallet.usdtBalance) : "10,000"}
+                </p>
               </div>
             </div>
             <div className="flex justify-end space-x-2">
               <Button
                 variant="outline"
-                onClick={() => setShowAddTokenDialog(false)}
-                data-testid="button-cancel-add-token"
+                onClick={() => setShowAddUsdtDialog(false)}
+                data-testid="button-cancel-add-usdt"
               >
                 Hủy
               </Button>
               <Button
-                onClick={handleAddToken}
-                disabled={addTokenMutation.isPending}
-                data-testid="button-confirm-add-token"
+                onClick={handleAddUsdt}
+                disabled={addUsdtMutation.isPending}
+                data-testid="button-confirm-add-usdt"
               >
-                {addTokenMutation.isPending ? "Đang thêm..." : "Thêm Token"}
+                {addUsdtMutation.isPending ? "Đang nạp..." : "Nạp USDT"}
               </Button>
             </div>
           </DialogContent>
