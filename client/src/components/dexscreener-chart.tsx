@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 interface DexScreenerChartProps {
   chainId: string;
@@ -10,29 +10,52 @@ interface DexScreenerChartProps {
 export function DexScreenerChart({ chainId, pairId, tokenSymbol, onFallback }: DexScreenerChartProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
+  const fallbackFiredRef = useRef(false);
+  const loadedRef = useRef(false);
+  const errorTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const onFallbackRef = useRef(onFallback);
   
   const embedUrl = `https://dexscreener.com/${chainId}/${pairId}`;
 
   useEffect(() => {
+    onFallbackRef.current = onFallback;
+  }, [onFallback]);
+
+  useEffect(() => {
     setIsLoading(true);
     setHasError(false);
+    fallbackFiredRef.current = false;
+    loadedRef.current = false;
     
     const timer = setTimeout(() => {
       setIsLoading(false);
     }, 2000);
 
-    const errorTimer = setTimeout(() => {
-      setHasError(true);
-      if (onFallback) {
-        onFallback();
+    errorTimerRef.current = setTimeout(() => {
+      if (!fallbackFiredRef.current && !loadedRef.current) {
+        setHasError(true);
+        fallbackFiredRef.current = true;
+        if (onFallbackRef.current) {
+          onFallbackRef.current();
+        }
       }
-    }, 5000);
+    }, 3000);
 
     return () => {
       clearTimeout(timer);
-      clearTimeout(errorTimer);
+      if (errorTimerRef.current) {
+        clearTimeout(errorTimerRef.current);
+      }
     };
-  }, [pairId, onFallback]);
+  }, [chainId, pairId]);
+  
+  const handleIframeLoad = () => {
+    loadedRef.current = true;
+    if (errorTimerRef.current) {
+      clearTimeout(errorTimerRef.current);
+    }
+    setIsLoading(false);
+  };
 
   if (hasError) {
     return (
@@ -90,9 +113,18 @@ export function DexScreenerChart({ chainId, pairId, tokenSymbol, onFallback }: D
           className="bg-black"
           data-testid="iframe-dexscreener"
           sandbox="allow-scripts allow-same-origin allow-popups"
+          onLoad={handleIframeLoad}
           onError={() => {
-            setHasError(true);
-            if (onFallback) onFallback();
+            if (!fallbackFiredRef.current && !loadedRef.current) {
+              setHasError(true);
+              fallbackFiredRef.current = true;
+              if (errorTimerRef.current) {
+                clearTimeout(errorTimerRef.current);
+              }
+              if (onFallbackRef.current) {
+                onFallbackRef.current();
+              }
+            }
           }}
         />
       </div>
