@@ -179,9 +179,9 @@ export default function TradeStudio() {
           />
 
           {/* Entry Conditions Monitor (shown when bot is being monitored) */}
-          {selectedBot && tokenData && (
+          {selectedBotId && (
             <div className="mt-4">
-              <EntryConditionsMonitor bot={selectedBot} tokenData={tokenData} />
+              <EntryConditionsMonitor botId={selectedBotId} />
             </div>
           )}
 

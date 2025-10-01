@@ -1,14 +1,79 @@
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { TradingBot, DexScreenerTokenData, TradingRule } from "@shared/schema";
-import { CheckCircle2, XCircle, TrendingDown, Shield } from "lucide-react";
+import { CheckCircle2, XCircle, TrendingDown, Shield, RefreshCw } from "lucide-react";
 import { evaluateAllRules } from "@/lib/ruleEvaluator";
 
 interface EntryConditionsMonitorProps {
-  bot: TradingBot;
-  tokenData: DexScreenerTokenData;
+  botId: string;
 }
 
-export function EntryConditionsMonitor({ bot, tokenData }: EntryConditionsMonitorProps) {
+export function EntryConditionsMonitor({ botId }: EntryConditionsMonitorProps) {
+  // Fetch bot data with real-time updates based on timeframe
+  const { data: bot } = useQuery<TradingBot>({
+    queryKey: ['/api/bots', botId],
+    queryFn: async () => {
+      const res = await fetch('/api/bots', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch bots');
+      const bots = await res.json();
+      const foundBot = bots.find((b: TradingBot) => b.id === botId);
+      if (!foundBot) throw new Error('Bot not found');
+      return foundBot;
+    },
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (!data) return false;
+      const timeframe = data.timeframe;
+      switch (timeframe) {
+        case '5s': return 5000;
+        case '1m': return 60000;
+        case '5m': return 300000;
+        default: return 5000;
+      }
+    },
+    refetchIntervalInBackground: true,
+  });
+
+  // Fetch token data with same interval
+  const { data: tokenData, isFetching: isTokenFetching } = useQuery<DexScreenerTokenData>({
+    queryKey: ['/api/token', bot?.chainId, bot?.pairId],
+    queryFn: async () => {
+      if (!bot) throw new Error('No bot data');
+      const res = await fetch(`/api/token/${bot.chainId}/${bot.pairId}`, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch token');
+      return res.json();
+    },
+    enabled: !!bot,
+    refetchInterval: bot ? (() => {
+      switch (bot.timeframe) {
+        case '5s': return 5000;
+        case '1m': return 60000;
+        case '5m': return 300000;
+        default: return 5000;
+      }
+    })() : false,
+    refetchIntervalInBackground: true,
+  });
+
+  if (!bot || !tokenData) {
+    return (
+      <Card className="bg-gray-900/50 border-gray-800">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-medium flex items-center gap-2">
+            <Shield className="w-4 h-4 text-blue-400" />
+            Điều kiện vào lệnh
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-center py-4 text-gray-500 text-sm">
+            <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+            Đang tải dữ liệu...
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
   const buyRules = (bot.buyRules as TradingRule[]) || [];
   
   const getTimeframeName = (timeframe: string): string => {
@@ -48,6 +113,12 @@ export function EntryConditionsMonitor({ bot, tokenData }: EntryConditionsMonito
         <CardTitle className="text-sm font-medium flex items-center gap-2">
           <Shield className="w-4 h-4 text-blue-400" />
           Điều kiện vào lệnh - {bot.tokenSymbol || bot.name}
+          {isTokenFetching && (
+            <RefreshCw className="w-3 h-3 text-blue-400 animate-spin ml-auto" />
+          )}
+          <span className="text-xs text-gray-500 ml-auto">
+            Cập nhật: {timeframeName}
+          </span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
