@@ -5,7 +5,7 @@ import { storage } from "./storage";
 import { dexScreenerService } from "./services/dexscreener";
 import { tradingBotService } from "./services/trading-bot";
 import { jupiterService } from "./services/jupiter";
-import { insertBotSchema, TradingRulesSchema, insertDemoWalletBalanceSchema, insertBotCompletionSchema } from "@shared/schema";
+import { insertBotSchema, updateBotSchema, TradingRulesSchema, insertDemoWalletBalanceSchema, insertBotCompletionSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
@@ -152,21 +152,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       TradingRulesSchema.parse(botData.buyRules);
       TradingRulesSchema.parse(botData.dcaRules);
       
-      // Validate and coerce priceDropTriggerPercent
-      if (botData.priceDropTriggerPercent !== undefined && botData.priceDropTriggerPercent !== null && botData.priceDropTriggerPercent !== "") {
-        const dropPercent = parseFloat(botData.priceDropTriggerPercent as string);
-        if (isNaN(dropPercent) || dropPercent <= 0 || dropPercent > 100) {
-          return res.status(400).json({ 
-            error: 'priceDropTriggerPercent must be a number between 0.1 and 100' 
-          });
-        }
-        // Coerce to string with proper format
-        botData.priceDropTriggerPercent = dropPercent.toString();
-      } else {
-        // Treat empty string or null as undefined
-        botData.priceDropTriggerPercent = undefined;
-      }
-      
       // Validate autoRestart and maxRestartCycles
       if (botData.autoRestart && (!botData.maxRestartCycles || botData.maxRestartCycles < 1)) {
         return res.status(400).json({ 
@@ -232,21 +217,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put('/api/bots/:id', async (req, res) => {
     try {
       const { id } = req.params;
-      const updates = req.body;
       
-      // Validate and coerce priceDropTriggerPercent if present in updates
-      if ('priceDropTriggerPercent' in updates) {
-        if (updates.priceDropTriggerPercent !== undefined && updates.priceDropTriggerPercent !== null && updates.priceDropTriggerPercent !== "") {
-          const dropPercent = parseFloat(updates.priceDropTriggerPercent as string);
-          if (isNaN(dropPercent) || dropPercent <= 0 || dropPercent > 100) {
-            return res.status(400).json({ 
-              error: 'priceDropTriggerPercent must be a number between 0.1 and 100' 
-            });
-          }
-          updates.priceDropTriggerPercent = dropPercent.toString();
-        } else {
-          updates.priceDropTriggerPercent = undefined;
-        }
+      // Validate updates with updateBotSchema to enforce auto-only DCA and valid timeframe
+      const updates = updateBotSchema.parse(req.body);
+      
+      // Validate trading rules if present in updates
+      if (updates.buyRules) {
+        TradingRulesSchema.parse(updates.buyRules);
+      }
+      if (updates.dcaRules) {
+        TradingRulesSchema.parse(updates.dcaRules);
       }
       
       const bot = await storage.updateBot(id, updates);
@@ -263,6 +243,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(bot);
     } catch (error) {
       console.error('Error updating bot:', error);
+      // Return 400 for validation errors, 500 for server errors
+      if (error instanceof Error && (error.name === 'ZodError' || error.message.includes('validation'))) {
+        return res.status(400).json({ error: error.message || 'Invalid update data' });
+      }
       res.status(500).json({ error: 'Failed to update bot' });
     }
   });

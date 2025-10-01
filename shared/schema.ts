@@ -128,6 +128,8 @@ export const insertBotSchema = createInsertSchema(tradingBots).omit({
   }, { message: "Money multiplier must be between 1 and 10" }),
 });
 
+export const updateBotSchema = insertBotSchema.partial().strict();
+
 export const insertTradeSchema = createInsertSchema(tradeHistory).omit({
   id: true,
   timestamp: true,
@@ -152,6 +154,7 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type TradingBot = typeof tradingBots.$inferSelect;
 export type InsertBot = z.infer<typeof insertBotSchema>;
+export type UpdateBot = z.infer<typeof updateBotSchema>;
 export type TradeEvent = typeof tradeHistory.$inferSelect;
 export type InsertTrade = z.infer<typeof insertTradeSchema>;
 export type DemoWallet = typeof demoWallets.$inferSelect;
