@@ -24,10 +24,10 @@ export const tradingBots = pgTable("trading_bots", {
   maxDcaCount: integer("max_dca_count").default(3),
   takeProfitPercent: decimal("take_profit_percent", { precision: 5, scale: 2 }).notNull(),
   stopLossPercent: decimal("stop_loss_percent", { precision: 5, scale: 2 }).notNull(),
-  priceDropTriggerPercent: decimal("price_drop_trigger_percent", { precision: 5, scale: 2 }),
+  timeframe: text("timeframe").notNull().default("5s"),
   buyRules: jsonb("buy_rules").notNull(),
   dcaRules: jsonb("dca_rules").notNull(),
-  dcaMode: text("dca_mode").notNull().default("manual"),
+  dcaMode: text("dca_mode").notNull().default("auto"),
   dcaBaseDropPercent: decimal("dca_base_drop_percent", { precision: 5, scale: 2 }),
   dcaPriceStepMultiplier: decimal("dca_price_step_multiplier", { precision: 6, scale: 4 }),
   dcaMoneyMultiplier: decimal("dca_money_multiplier", { precision: 6, scale: 4 }),
@@ -112,46 +112,20 @@ export const insertBotSchema = createInsertSchema(tradingBots).omit({
 }).extend({
   maxRestartCycles: z.number().int().min(1).optional(),
   currentCycle: z.number().int().min(1).optional(),
-  dcaMode: z.enum(["manual", "auto"]).default("manual"),
-  dcaBaseDropPercent: z.string().optional().refine((val) => {
-    if (!val) return true;
+  timeframe: z.enum(["5s", "1m", "5m"]).default("5s"),
+  dcaMode: z.literal("auto").default("auto"),
+  dcaBaseDropPercent: z.string().refine((val) => {
     const num = parseFloat(val);
     return !isNaN(num) && num >= 0.5 && num <= 90;
   }, { message: "DCA base drop must be between 0.5 and 90" }),
-  dcaPriceStepMultiplier: z.string().optional().refine((val) => {
-    if (!val) return true;
+  dcaPriceStepMultiplier: z.string().refine((val) => {
     const num = parseFloat(val);
     return !isNaN(num) && num >= 0.1 && num <= 2;
   }, { message: "Price step multiplier must be between 0.1 and 2" }),
-  dcaMoneyMultiplier: z.string().optional().refine((val) => {
-    if (!val) return true;
+  dcaMoneyMultiplier: z.string().refine((val) => {
     const num = parseFloat(val);
     return !isNaN(num) && num >= 1 && num <= 10;
   }, { message: "Money multiplier must be between 1 and 10" }),
-}).superRefine((data, ctx) => {
-  if (data.dcaMode === "auto") {
-    if (!data.dcaBaseDropPercent) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "DCA base drop percent is required in auto mode",
-        path: ["dcaBaseDropPercent"],
-      });
-    }
-    if (!data.dcaPriceStepMultiplier) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Price step multiplier is required in auto mode",
-        path: ["dcaPriceStepMultiplier"],
-      });
-    }
-    if (!data.dcaMoneyMultiplier) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Money multiplier is required in auto mode",
-        path: ["dcaMoneyMultiplier"],
-      });
-    }
-  }
 });
 
 export const insertTradeSchema = createInsertSchema(tradeHistory).omit({
