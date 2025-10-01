@@ -4,6 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { CandlesChart } from '@/components/candles-chart';
+import { BotStatus } from '@/components/bot-status';
+import { BotTradeHistory } from '@/components/bot-trade-history';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -14,7 +16,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { apiRequest, queryClient } from '@/lib/queryClient';
-import { DexScreenerTokenData, insertBotSchema } from '@shared/schema';
+import { DexScreenerTokenData, TradingBot, insertBotSchema } from '@shared/schema';
 
 const botFormSchema = insertBotSchema.extend({
   initialInvestment: z.string().refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Must be > 0"),
@@ -26,7 +28,7 @@ const botFormSchema = insertBotSchema.extend({
 type BotFormValues = z.infer<typeof botFormSchema>;
 
 export default function TradeStudio() {
-  const [selectedBot, setSelectedBot] = useState<any>(null);
+  const [selectedBot, setSelectedBot] = useState<TradingBot | null>(null);
   const [searchPairId, setSearchPairId] = useState('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
   const { toast } = useToast();
   
@@ -35,6 +37,11 @@ export default function TradeStudio() {
   const { data: tokenData } = useQuery<DexScreenerTokenData>({
     queryKey: ['/api/token', chainId, searchPairId],
     enabled: !!searchPairId && searchPairId.length > 10,
+  });
+
+  const { data: bots = [] } = useQuery<TradingBot[]>({
+    queryKey: ['/api/bots'],
+    refetchInterval: 5000,
   });
 
   const form = useForm<BotFormValues>({
@@ -65,8 +72,9 @@ export default function TradeStudio() {
 
   const createBotMutation = useMutation({
     mutationFn: async (data: BotFormValues) => {
-      const response = await apiRequest('/api/bots', 'POST', data);
-      return response;
+      const response = await apiRequest('POST', '/api/bots', data);
+      const bot = await response.json() as TradingBot;
+      return bot;
     },
     onSuccess: (bot) => {
       toast({ title: 'Bot đã được tạo thành công!' });
@@ -122,7 +130,7 @@ export default function TradeStudio() {
             <Tabs defaultValue="status" className="w-full">
               <TabsList className="bg-gray-900 border border-gray-800">
                 <TabsTrigger value="status" data-testid="tab-status">
-                  Trạng thái Bot
+                  Trạng thái Bot ({bots.filter(b => b.isActive).length})
                 </TabsTrigger>
                 <TabsTrigger value="history" data-testid="tab-history">
                   Lịch sử giao dịch
@@ -130,27 +138,39 @@ export default function TradeStudio() {
               </TabsList>
               
               <TabsContent value="status" className="mt-4">
-                <Card className="bg-gray-900/50 border-gray-800 p-4">
-                  <div className="text-sm text-gray-400">
-                    {selectedBot ? (
-                      <div>Bot status sẽ hiển thị ở đây...</div>
-                    ) : (
-                      <div>Chọn hoặc tạo bot để xem trạng thái</div>
-                    )}
+                {bots.filter(b => b.isActive).length === 0 ? (
+                  <Card className="bg-gray-900/50 border-gray-800 p-4">
+                    <div className="text-sm text-gray-400 text-center py-8">
+                      <p>Chưa có bot nào đang hoạt động</p>
+                      <p className="text-xs mt-2">Tạo bot mới từ sidebar để bắt đầu</p>
+                    </div>
+                  </Card>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {bots.filter(b => b.isActive).map(bot => (
+                      <BotStatus 
+                        key={bot.id} 
+                        bot={bot} 
+                        onBotClick={() => setSelectedBot(bot)}
+                      />
+                    ))}
                   </div>
-                </Card>
+                )}
               </TabsContent>
               
               <TabsContent value="history" className="mt-4">
-                <Card className="bg-gray-900/50 border-gray-800 p-4">
-                  <div className="text-sm text-gray-400">
-                    {selectedBot ? (
-                      <div>Lịch sử giao dịch sẽ hiển thị ở đây...</div>
-                    ) : (
-                      <div>Chọn bot để xem lịch sử giao dịch</div>
-                    )}
-                  </div>
-                </Card>
+                {selectedBot ? (
+                  <BotTradeHistory 
+                    botId={selectedBot.id} 
+                    botName={selectedBot.name}
+                  />
+                ) : (
+                  <Card className="bg-gray-900/50 border-gray-800 p-4">
+                    <div className="text-sm text-gray-400 text-center py-8">
+                      Chọn một bot từ tab "Trạng thái Bot" để xem lịch sử giao dịch
+                    </div>
+                  </Card>
+                )}
               </TabsContent>
             </Tabs>
           </div>
