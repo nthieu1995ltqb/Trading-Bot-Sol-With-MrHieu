@@ -141,11 +141,20 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
             <Card>
               <CardContent className="pt-6">
                 <h3 className="font-semibold text-lg mb-4">Thống kê hiện tại</h3>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                   <div data-testid="stat-pnl">
                     <p className="text-sm text-muted-foreground">PNL%</p>
                     <p className={`text-lg font-bold ${parseFloat(details.currentStats.pnlPercent) >= 0 ? 'text-green-500' : 'text-red-500'}`}>
                       {parseFloat(details.currentStats.pnlPercent) >= 0 ? '+' : ''}{details.currentStats.pnlPercent}%
+                    </p>
+                  </div>
+                  <div data-testid="stat-profit">
+                    <p className="text-sm text-muted-foreground">Lợi nhuận (USDT)</p>
+                    <p className={`text-lg font-bold ${parseFloat(details.currentStats.pnlPercent) >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                      {(() => {
+                        const profitUsdt = (parseFloat(details.currentStats.pnlPercent) / 100) * parseFloat(details.currentStats.investedAmount);
+                        return `${profitUsdt >= 0 ? '+' : ''}$${profitUsdt.toFixed(2)}`;
+                      })()}
                     </p>
                   </div>
                   <div data-testid="stat-invested">
@@ -227,6 +236,7 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                             <th className="text-right py-3 px-2 text-sm font-semibold">DCA</th>
                             <th className="text-right py-3 px-2 text-sm font-semibold">Đầu tư</th>
                             <th className="text-right py-3 px-2 text-sm font-semibold">PNL%</th>
+                            <th className="text-right py-3 px-2 text-sm font-semibold">Lợi nhuận</th>
                             <th className="text-center py-3 px-2 text-sm font-semibold">Trạng thái</th>
                           </tr>
                         </thead>
@@ -283,6 +293,18 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                                     <span className="text-muted-foreground">-</span>
                                   )}
                                 </td>
+                                <td className="py-3 px-2 text-right">
+                                  {cycle.hasSell ? (
+                                    <span className={`font-bold ${cycle.pnlPercent >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                                      {(() => {
+                                        const profitUsdt = (cycle.pnlPercent / 100) * cycle.totalInvested;
+                                        return `${profitUsdt >= 0 ? '+' : ''}$${profitUsdt.toFixed(2)}`;
+                                      })()}
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted-foreground">-</span>
+                                  )}
+                                </td>
                                 <td className="py-3 px-2 text-center">
                                   <Badge 
                                     variant={cycle.status === 'completed' ? "default" : "secondary"}
@@ -296,7 +318,7 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                               {/* Expanded DCA Details */}
                               {expandedCycles.has(cycle.cycleNumber) && cycle.dcaOrders.length > 0 && (
                                 <tr key={`${cycle.cycleNumber}-dca-details`}>
-                                  <td colSpan={7} className="p-0">
+                                  <td colSpan={8} className="p-0">
                                     <div className="bg-blue-500/15 p-4">
                                       <h4 className="font-semibold text-sm mb-3">Chi tiết DCA - Chu kỳ #{cycle.cycleNumber}</h4>
                                       <div className="overflow-x-auto">
