@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -7,6 +7,7 @@ import { TokenDashboard } from '@/components/token-dashboard';
 import { BotStatus } from '@/components/bot-status';
 import { BotTradeHistory } from '@/components/bot-trade-history';
 import { BotDetailModal } from '@/components/bot-detail-modal';
+import { WalletConnector } from '@/components/wallet-connector';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -20,10 +21,16 @@ import { apiRequest, queryClient } from '@/lib/queryClient';
 import { DexScreenerTokenData, TradingBot, insertBotSchema } from '@shared/schema';
 
 const botFormSchema = insertBotSchema.extend({
-  initialInvestment: z.string().refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Must be > 0"),
-  dcaAmount: z.string().refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Must be > 0"),
-  takeProfitPercent: z.string().refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Must be > 0"),
-  stopLossPercent: z.string().refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Must be > 0"),
+  name: z.string().min(1, "Tên bot không được để trống"),
+  initialInvestment: z.string().min(1, "Vốn ban đầu không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Phải lớn hơn 0"),
+  dcaAmount: z.string().min(1, "Số tiền DCA không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Phải lớn hơn 0"),
+  maxDcaCount: z.coerce.number().int("Phải là số nguyên").min(1, "Phải lớn hơn 0").max(10, "Tối đa 10 lần"),
+  takeProfitPercent: z.string().min(1, "% chốt lời không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Phải lớn hơn 0"),
+  stopLossPercent: z.string().min(1, "% cắt lỗ không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Phải lớn hơn 0"),
+  dcaBaseDropPercent: z.string().min(1, "% giảm giá cơ bản không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) >= 0.5 && parseFloat(val) <= 90, "Phải từ 0.5 đến 90"),
+  dcaPriceStepMultiplier: z.string().min(1, "Hệ số giá không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) >= 0.1 && parseFloat(val) <= 2, "Phải từ 0.1 đến 2"),
+  dcaMoneyMultiplier: z.string().min(1, "Hệ số tiền không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) >= 1 && parseFloat(val) <= 10, "Phải từ 1 đến 10"),
+  maxRestartCycles: z.coerce.number().int("Phải là số nguyên").min(1, "Phải lớn hơn 0").optional(),
 });
 
 type BotFormValues = z.infer<typeof botFormSchema>;
@@ -32,6 +39,7 @@ export default function TradeStudio() {
   const [selectedBotId, setSelectedBotId] = useState<string | null>(null);
   const [modalBotId, setModalBotId] = useState<string | null>(null);
   const [searchPairId, setSearchPairId] = useState('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+  const [isDemo, setIsDemo] = useState(true);
   const { toast } = useToast();
   
   const chainId = 'solana';
@@ -58,22 +66,42 @@ export default function TradeStudio() {
       tokenSymbol: '',
       tokenName: '',
       isDemo: true,
-      initialInvestment: '100',
-      dcaAmount: '100',
+      initialInvestment: '',
+      dcaAmount: '',
       maxDcaCount: 3,
-      takeProfitPercent: '10',
-      stopLossPercent: '5',
+      takeProfitPercent: '',
+      stopLossPercent: '',
       timeframe: '5s',
       buyRules: [],
       dcaRules: [],
       dcaMode: 'auto',
-      dcaBaseDropPercent: '5',
-      dcaPriceStepMultiplier: '1',
-      dcaMoneyMultiplier: '1',
+      dcaBaseDropPercent: '',
+      dcaPriceStepMultiplier: '',
+      dcaMoneyMultiplier: '',
       autoRestart: false,
       maxRestartCycles: 1,
     },
   });
+
+  // Auto-populate bot name from token label
+  useEffect(() => {
+    if (tokenData && !form.getValues('name')) {
+      form.setValue('name', tokenData.baseToken.name || tokenData.baseToken.symbol);
+    }
+  }, [tokenData, form]);
+
+  // Sync isDemo state with form
+  useEffect(() => {
+    form.setValue('isDemo', isDemo);
+  }, [isDemo, form]);
+
+  // Reset maxRestartCycles to 1 when autoRestart is disabled
+  useEffect(() => {
+    const autoRestart = form.watch('autoRestart');
+    if (!autoRestart) {
+      form.setValue('maxRestartCycles', 1);
+    }
+  }, [form.watch('autoRestart'), form]);
 
   const createBotMutation = useMutation({
     mutationFn: async (data: BotFormValues) => {
@@ -112,10 +140,28 @@ export default function TradeStudio() {
   return (
     <div className="h-screen flex flex-col bg-black text-white">
       {/* Header */}
-      <div className="border-b border-gray-800 px-6 py-3">
+      <div className="border-b border-gray-800 px-6 py-3 flex items-center justify-between">
         <h1 className="text-xl font-bold bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">
           TRADE BOT SOL WITH MR.HIEU - TRADE STUDIO
         </h1>
+        <div className="flex items-center space-x-4">
+          {/* Demo/Live Mode Toggle */}
+          <div className="flex items-center space-x-2 bg-gray-900 rounded-lg px-4 py-2 border border-gray-700">
+            <span className={`text-sm font-medium ${isDemo ? 'text-yellow-500' : 'text-gray-500'}`}>
+              DEMO
+            </span>
+            <Switch
+              checked={!isDemo}
+              onCheckedChange={(checked) => setIsDemo(!checked)}
+              data-testid="switch-mode-toggle"
+            />
+            <span className={`text-sm font-medium ${!isDemo ? 'text-green-500' : 'text-gray-500'}`}>
+              LIVE
+            </span>
+          </div>
+          {/* Wallet Connector */}
+          <WalletConnector isDemo={isDemo} />
+        </div>
       </div>
 
       {/* Main Layout: Token Dashboard + Sidebar */}
@@ -215,9 +261,9 @@ export default function TradeStudio() {
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-gray-300">Tên Bot</FormLabel>
+                      <FormLabel className="text-gray-300">Tên Bot *</FormLabel>
                       <FormControl>
-                        <Input {...field} placeholder="Bot của tôi" className="bg-gray-900 border-gray-700" data-testid="input-bot-name" />
+                        <Input {...field} placeholder="Ví dụ: TRUMP/SOL Bot" className="bg-gray-900 border-gray-700 placeholder:text-xs placeholder:text-gray-600" data-testid="input-bot-name" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -229,7 +275,7 @@ export default function TradeStudio() {
                   name="timeframe"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-gray-300">Timeframe (Bot Polling)</FormLabel>
+                      <FormLabel className="text-gray-300">Khung thời gian</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger className="bg-gray-900 border-gray-700" data-testid="select-timeframe">
@@ -250,28 +296,15 @@ export default function TradeStudio() {
                   )}
                 />
 
-                <FormField
-                  control={form.control}
-                  name="isDemo"
-                  render={({ field }) => (
-                    <FormItem className="flex items-center justify-between rounded-lg border border-gray-700 p-3">
-                      <FormLabel className="text-gray-300">Demo Mode</FormLabel>
-                      <FormControl>
-                        <Switch checked={field.value ?? false} onCheckedChange={field.onChange} data-testid="switch-demo-mode" />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-
                 <div className="grid grid-cols-2 gap-3">
                   <FormField
                     control={form.control}
                     name="initialInvestment"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-gray-300">Vốn ban đầu</FormLabel>
+                        <FormLabel className="text-gray-300">Vốn ban đầu (USDT) *</FormLabel>
                         <FormControl>
-                          <Input {...field} type="number" step="0.01" className="bg-gray-900 border-gray-700" data-testid="input-initial-investment" />
+                          <Input {...field} type="number" step="0.01" placeholder="VD: 100" className="bg-gray-900 border-gray-700 placeholder:text-xs placeholder:text-gray-600" data-testid="input-initial-investment" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -283,9 +316,9 @@ export default function TradeStudio() {
                     name="dcaAmount"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-gray-300">DCA Amount</FormLabel>
+                        <FormLabel className="text-gray-300">Số tiền DCA *</FormLabel>
                         <FormControl>
-                          <Input {...field} type="number" step="0.01" className="bg-gray-900 border-gray-700" data-testid="input-dca-amount" />
+                          <Input {...field} type="number" step="0.01" placeholder="VD: 50" className="bg-gray-900 border-gray-700 placeholder:text-xs placeholder:text-gray-600" data-testid="input-dca-amount" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -298,9 +331,9 @@ export default function TradeStudio() {
                   name="maxDcaCount"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-gray-300">Max DCA Count</FormLabel>
+                      <FormLabel className="text-gray-300">Số lần DCA tối đa *</FormLabel>
                       <FormControl>
-                        <Input {...field} type="number" value={field.value ?? 0} onChange={(e) => field.onChange(parseInt(e.target.value))} className="bg-gray-900 border-gray-700" data-testid="input-max-dca" />
+                        <Input {...field} type="number" value={field.value ?? 3} onChange={(e) => field.onChange(parseInt(e.target.value))} className="bg-gray-900 border-gray-700" data-testid="input-max-dca" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -309,17 +342,18 @@ export default function TradeStudio() {
 
                 {/* Auto DCA Settings */}
                 <div className="border-t border-gray-700 pt-4">
-                  <h3 className="text-sm font-semibold text-gray-300 mb-3">Auto DCA Settings</h3>
+                  <h3 className="text-sm font-semibold text-gray-300 mb-3">Cài đặt DCA tự động</h3>
                   
                   <FormField
                     control={form.control}
                     name="dcaBaseDropPercent"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-gray-300 text-xs">Base Drop % (0.5-90)</FormLabel>
+                        <FormLabel className="text-gray-300 text-xs">% Giảm giá cơ bản *</FormLabel>
                         <FormControl>
-                          <Input {...field} type="number" step="0.1" className="bg-gray-900 border-gray-700 text-sm" data-testid="input-base-drop" />
+                          <Input {...field} type="number" step="0.1" placeholder="VD: 5" className="bg-gray-900 border-gray-700 text-sm placeholder:text-xs placeholder:text-gray-600" data-testid="input-base-drop" />
                         </FormControl>
+                        <div className="text-xs text-gray-500 mt-1">Từ 0.5% đến 90%</div>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -331,9 +365,9 @@ export default function TradeStudio() {
                       name="dcaPriceStepMultiplier"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-gray-300 text-xs">Price Multiplier</FormLabel>
+                          <FormLabel className="text-gray-300 text-xs">Hệ số giá *</FormLabel>
                           <FormControl>
-                            <Input {...field} type="number" step="0.1" className="bg-gray-900 border-gray-700 text-sm" data-testid="input-price-multiplier" />
+                            <Input {...field} type="number" step="0.1" placeholder="VD: 1" className="bg-gray-900 border-gray-700 text-sm placeholder:text-xs placeholder:text-gray-600" data-testid="input-price-multiplier" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -345,9 +379,9 @@ export default function TradeStudio() {
                       name="dcaMoneyMultiplier"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-gray-300 text-xs">Money Multiplier</FormLabel>
+                          <FormLabel className="text-gray-300 text-xs">Hệ số tiền *</FormLabel>
                           <FormControl>
-                            <Input {...field} type="number" step="0.1" className="bg-gray-900 border-gray-700 text-sm" data-testid="input-money-multiplier" />
+                            <Input {...field} type="number" step="0.1" placeholder="VD: 1" className="bg-gray-900 border-gray-700 text-sm placeholder:text-xs placeholder:text-gray-600" data-testid="input-money-multiplier" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -358,7 +392,7 @@ export default function TradeStudio() {
 
                 {/* Risk Management */}
                 <div className="border-t border-gray-700 pt-4">
-                  <h3 className="text-sm font-semibold text-gray-300 mb-3">Risk Management</h3>
+                  <h3 className="text-sm font-semibold text-gray-300 mb-3">Quản lý rủi ro</h3>
                   
                   <div className="grid grid-cols-2 gap-3">
                     <FormField
@@ -366,9 +400,9 @@ export default function TradeStudio() {
                       name="takeProfitPercent"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-gray-300 text-xs">Take Profit %</FormLabel>
+                          <FormLabel className="text-gray-300 text-xs">% Chốt lời *</FormLabel>
                           <FormControl>
-                            <Input {...field} type="number" step="0.1" className="bg-gray-900 border-gray-700 text-sm" data-testid="input-take-profit" />
+                            <Input {...field} type="number" step="0.1" placeholder="VD: 10" className="bg-gray-900 border-gray-700 text-sm placeholder:text-xs placeholder:text-gray-600" data-testid="input-take-profit" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -380,9 +414,9 @@ export default function TradeStudio() {
                       name="stopLossPercent"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-gray-300 text-xs">Stop Loss %</FormLabel>
+                          <FormLabel className="text-gray-300 text-xs">% Cắt lỗ *</FormLabel>
                           <FormControl>
-                            <Input {...field} type="number" step="0.1" className="bg-gray-900 border-gray-700 text-sm" data-testid="input-stop-loss" />
+                            <Input {...field} type="number" step="0.1" placeholder="VD: 5" className="bg-gray-900 border-gray-700 text-sm placeholder:text-xs placeholder:text-gray-600" data-testid="input-stop-loss" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -395,7 +429,7 @@ export default function TradeStudio() {
                     name="autoRestart"
                     render={({ field }) => (
                       <FormItem className="flex items-center justify-between rounded-lg border border-gray-700 p-2 mt-3">
-                        <FormLabel className="text-gray-300 text-xs">Auto Restart</FormLabel>
+                        <FormLabel className="text-gray-300 text-xs">Tự động khởi động lại</FormLabel>
                         <FormControl>
                           <Switch checked={field.value ?? false} onCheckedChange={field.onChange} data-testid="switch-auto-restart" />
                         </FormControl>
@@ -409,7 +443,7 @@ export default function TradeStudio() {
                       name="maxRestartCycles"
                       render={({ field }) => (
                         <FormItem className="mt-2">
-                          <FormLabel className="text-gray-300 text-xs">Max Cycles (999999 = ∞)</FormLabel>
+                          <FormLabel className="text-gray-300 text-xs">Số chu kỳ tối đa (999999 = ∞)</FormLabel>
                           <FormControl>
                             <Input {...field} type="number" onChange={(e) => field.onChange(parseInt(e.target.value))} className="bg-gray-900 border-gray-700 text-sm" data-testid="input-max-cycles" />
                           </FormControl>
