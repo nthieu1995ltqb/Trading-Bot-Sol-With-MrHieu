@@ -2,9 +2,72 @@ import { DexScreenerTokenData, CandleData } from "@shared/schema";
 
 export class DexScreenerService {
   private readonly baseUrl = "https://api.dexscreener.com";
-  private cache = new Map<string, { data: DexScreenerTokenData; timestamp: number }>();
+  private cache = new Map<string, { data: DexScreenerTokenData; timestamp: number; isMock?: boolean }>();
   private candleCache = new Map<string, { data: CandleData[]; timestamp: number }>();
   private readonly cacheTimeout = 5000; // 5 seconds
+  
+  // Development mode configuration
+  private readonly isDev = process.env.NODE_ENV === 'development';
+  private readonly useMocks = process.env.USE_DEXS_MOCKS === 'true' || process.env.NODE_ENV === 'development';
+
+  private getMockPair(chainId: string, pairId: string): DexScreenerTokenData {
+    // Known token prices for testing
+    const knownTokens: Record<string, { price: string; symbol: string; name: string }> = {
+      'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v': { price: '1.00', symbol: 'USDC', name: 'USD Coin' },
+      'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB': { price: '1.00', symbol: 'USDT', name: 'Tether USD' },
+      'So11111111111111111111111111111111111111112': { price: '100.00', symbol: 'SOL', name: 'Solana' },
+    };
+
+    const known = knownTokens[pairId];
+    const price = known?.price || '1.00';
+    const symbol = known?.symbol || 'TOKEN';
+    const name = known?.name || 'Test Token';
+
+    return {
+      chainId,
+      dexId: 'raydium',
+      url: `https://dexscreener.com/${chainId}/${pairId}`,
+      pairAddress: pairId,
+      baseToken: {
+        address: pairId,
+        name: name,
+        symbol: symbol,
+      },
+      quoteToken: {
+        address: 'So11111111111111111111111111111111111111112',
+        name: 'Solana',
+        symbol: 'SOL',
+      },
+      priceNative: price,
+      priceUsd: price,
+      txns: {
+        m5: { buys: 10, sells: 8 },
+        h1: { buys: 120, sells: 100 },
+        h6: { buys: 720, sells: 600 },
+        h24: { buys: 2880, sells: 2400 },
+      },
+      volume: {
+        m5: 5000,
+        h1: 60000,
+        h6: 360000,
+        h24: 1440000,
+      },
+      priceChange: {
+        m5: 0.5,
+        h1: 1.2,
+        h6: -0.8,
+        h24: 2.3,
+      },
+      liquidity: {
+        usd: 500000,
+        base: 250000,
+        quote: 250000,
+      },
+      fdv: 1000000,
+      marketCap: 800000,
+      pairCreatedAt: Date.now() - 86400000, // 1 day ago
+    };
+  }
 
   async getTokenPair(chainId: string, pairId: string): Promise<DexScreenerTokenData | null> {
     const cacheKey = `${chainId}:${pairId}`;
@@ -19,6 +82,19 @@ export class DexScreenerService {
       
       if (!response.ok) {
         console.error(`DexScreener API error: ${response.status} ${response.statusText}`);
+        
+        // Return mock data in development mode
+        if (this.useMocks) {
+          console.warn(`[DEV] Using mock data for ${chainId}:${pairId}`);
+          const mockData = this.getMockPair(chainId, pairId);
+          this.cache.set(cacheKey, {
+            data: mockData,
+            timestamp: Date.now(),
+            isMock: true
+          });
+          return mockData;
+        }
+        
         return null;
       }
 
@@ -26,6 +102,19 @@ export class DexScreenerService {
       
       if (!result.pair) {
         console.error(`No pair data found for ${chainId}:${pairId}`);
+        
+        // Return mock data in development mode
+        if (this.useMocks) {
+          console.warn(`[DEV] Using mock data for ${chainId}:${pairId}`);
+          const mockData = this.getMockPair(chainId, pairId);
+          this.cache.set(cacheKey, {
+            data: mockData,
+            timestamp: Date.now(),
+            isMock: true
+          });
+          return mockData;
+        }
+        
         return null;
       }
 
@@ -34,14 +123,34 @@ export class DexScreenerService {
       // Cache the result
       this.cache.set(cacheKey, {
         data: tokenData,
-        timestamp: Date.now()
+        timestamp: Date.now(),
+        isMock: false
       });
 
       return tokenData;
     } catch (error) {
       console.error("Error fetching token data from DexScreener:", error);
+      
+      // Return mock data in development mode
+      if (this.useMocks) {
+        console.warn(`[DEV] Using mock data for ${chainId}:${pairId} due to fetch error`);
+        const mockData = this.getMockPair(chainId, pairId);
+        this.cache.set(cacheKey, {
+          data: mockData,
+          timestamp: Date.now(),
+          isMock: true
+        });
+        return mockData;
+      }
+      
       return null;
     }
+  }
+  
+  isMockData(chainId: string, pairId: string): boolean {
+    const cacheKey = `${chainId}:${pairId}`;
+    const cached = this.cache.get(cacheKey);
+    return cached?.isMock === true;
   }
 
   async searchTokens(chainId: string, query: string): Promise<DexScreenerTokenData[]> {

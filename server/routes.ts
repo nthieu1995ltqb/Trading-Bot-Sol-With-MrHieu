@@ -58,6 +58,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: 'Token pair not found' });
       }
       
+      // Add header if mock data is being returned
+      if (dexScreenerService.isMockData(chainId, pairId)) {
+        res.set('X-Mock-Data', 'true');
+      }
+      
       // Broadcast real-time data to connected clients
       broadcast({
         type: 'TOKEN_UPDATE',
