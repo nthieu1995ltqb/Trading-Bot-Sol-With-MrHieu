@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import { TradingBot, DexScreenerTokenData, TradingRule } from "@shared/schema";
 import { CheckCircle2, XCircle, TrendingDown, Shield, RefreshCw } from "lucide-react";
-import { evaluateAllRules } from "@/lib/ruleEvaluator";
+import { evaluateAllRules, evaluateRule } from "@/lib/ruleEvaluator";
 
 interface EntryConditionsMonitorProps {
   botId: string;
@@ -106,6 +107,11 @@ export function EntryConditionsMonitor({ botId }: EntryConditionsMonitorProps) {
   
   // Check if all trading rules are satisfied
   const isCondition2Met = buyRules.length > 0 && evaluateAllRules(buyRules, tokenData);
+  
+  // Count how many rules are satisfied
+  const metRulesCount = buyRules.filter(rule => evaluateRule(rule, tokenData)).length;
+  const totalRulesCount = buyRules.length;
+  const rulesProgress = totalRulesCount > 0 ? (metRulesCount / totalRulesCount) * 100 : 0;
 
   return (
     <Card className="bg-gray-900/50 border-gray-800">
@@ -176,11 +182,23 @@ export function EntryConditionsMonitor({ botId }: EntryConditionsMonitorProps) {
               <XCircle className="w-4 h-4 text-gray-500" data-testid="condition-2-not-met" />
             )}
           </div>
-          <div className="text-xs text-gray-400">
+          <div className="space-y-2">
             {buyRules.length > 0 ? (
-              <span>{buyRules.length} điều kiện {isCondition2Met ? 'đã đạt' : 'chưa đạt'}</span>
+              <>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-400">Tiến độ:</span>
+                  <span className={`font-semibold ${isCondition2Met ? 'text-blue-400' : 'text-gray-400'}`}>
+                    {metRulesCount}/{totalRulesCount} điều kiện đạt
+                  </span>
+                </div>
+                <Progress 
+                  value={rulesProgress} 
+                  className="h-2"
+                  data-testid="condition-2-progress"
+                />
+              </>
             ) : (
-              <span>Chưa thiết lập điều kiện</span>
+              <div className="text-xs text-gray-400">Chưa thiết lập điều kiện</div>
             )}
           </div>
         </div>

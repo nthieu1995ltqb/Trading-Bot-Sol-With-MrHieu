@@ -69,7 +69,7 @@ function getMetricValue(metric: string, tokenData: DexScreenerTokenData): number
   }
 }
 
-function evaluateRule(rule: TradingRule, tokenData: DexScreenerTokenData): boolean {
+export function evaluateRule(rule: TradingRule, tokenData: DexScreenerTokenData): boolean {
   let leftValue = getMetricValue(rule.metric, tokenData);
   
   // If sumWithMetric is provided, add the values
