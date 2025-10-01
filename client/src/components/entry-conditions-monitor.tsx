@@ -11,36 +11,33 @@ interface EntryConditionsMonitorProps {
 export function EntryConditionsMonitor({ bot, tokenData }: EntryConditionsMonitorProps) {
   const buyRules = (bot.buyRules as TradingRule[]) || [];
   
-  // Map timeframe to priceChange metric
-  const getPriceChangeMetric = (timeframe: string): number => {
-    switch (timeframe) {
-      case '5s':
-        return tokenData?.priceChange?.m5 ?? 0;
-      case '1m':
-        return tokenData?.priceChange?.h1 ?? 0;
-      case '5m':
-        return tokenData?.priceChange?.h6 ?? 0;
-      default:
-        return 0;
-    }
-  };
-
   const getTimeframeName = (timeframe: string): string => {
     switch (timeframe) {
       case '5s':
-        return '5 phút';
+        return '5 giây';
       case '1m':
-        return '1 giờ';
+        return '1 phút';
       case '5m':
-        return '6 giờ';
+        return '5 phút';
       default:
         return timeframe;
     }
   };
 
-  const priceChange = getPriceChangeMetric(bot.timeframe);
   const timeframeName = getTimeframeName(bot.timeframe);
-  const isCondition1Met = priceChange < 0; // Giá giảm (negative change)
+  
+  // Calculate actual price drop from lastCheckedPrice
+  const currentPrice = parseFloat(tokenData.priceUsd);
+  const lastPrice = bot.lastCheckedPrice ? parseFloat(bot.lastCheckedPrice) : null;
+  const minDropPercent = bot.minPriceDropPercent ? parseFloat(bot.minPriceDropPercent) : 0;
+  
+  let priceDropPercent: number | null = null;
+  let isCondition1Met = false;
+  
+  if (lastPrice !== null && lastPrice > 0) {
+    priceDropPercent = ((lastPrice - currentPrice) / lastPrice) * 100;
+    isCondition1Met = priceDropPercent >= minDropPercent;
+  }
   
   // Check if all trading rules are satisfied
   const isCondition2Met = buyRules.length > 0 && evaluateAllRules(buyRules, tokenData);
@@ -75,10 +72,16 @@ export function EntryConditionsMonitor({ bot, tokenData }: EntryConditionsMonito
             )}
           </div>
           <div className="flex items-center justify-between text-xs">
-            <span className="text-gray-400">Thay đổi giá {timeframeName}:</span>
-            <span className={priceChange < 0 ? 'text-red-400 font-semibold' : 'text-green-400'} data-testid="price-change-value">
-              {priceChange > 0 ? '+' : ''}{priceChange.toFixed(2)}%
-            </span>
+            <span className="text-gray-400">% Giảm giá (yêu cầu: {minDropPercent}%):</span>
+            {priceDropPercent !== null ? (
+              <span className={priceDropPercent > 0 ? 'text-red-400 font-semibold' : 'text-green-400'} data-testid="price-change-value">
+                {priceDropPercent.toFixed(2)}%
+              </span>
+            ) : (
+              <span className="text-gray-500" data-testid="price-change-value">
+                Đang chờ...
+              </span>
+            )}
           </div>
         </div>
 

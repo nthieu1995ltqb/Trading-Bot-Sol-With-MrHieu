@@ -28,6 +28,7 @@ const botFormSchema = insertBotSchema.extend({
   maxDcaCount: z.coerce.number().int("Phải là số nguyên").min(1, "Phải lớn hơn 0").max(10, "Tối đa 10 lần"),
   takeProfitPercent: z.string().min(1, "% chốt lời không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Phải lớn hơn 0"),
   stopLossPercent: z.string().min(1, "% cắt lỗ không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Phải lớn hơn 0"),
+  minPriceDropPercent: z.string().min(1, "% giảm giá tối thiểu không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) >= 0.1 && parseFloat(val) <= 50, "Phải từ 0.1 đến 50"),
   dcaBaseDropPercent: z.string().min(1, "% giảm giá cơ bản không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) >= 0.5 && parseFloat(val) <= 90, "Phải từ 0.5 đến 90"),
   dcaPriceStepMultiplier: z.string().min(1, "Hệ số giá không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) >= 0.1 && parseFloat(val) <= 2, "Phải từ 0.1 đến 2"),
   dcaMoneyMultiplier: z.string().min(1, "Hệ số tiền không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) >= 1 && parseFloat(val) <= 10, "Phải từ 1 đến 10"),
@@ -76,6 +77,7 @@ export default function TradeStudio() {
       buyRules: [],
       dcaRules: [],
       dcaMode: 'auto',
+      minPriceDropPercent: '',
       dcaBaseDropPercent: '',
       dcaPriceStepMultiplier: '',
       dcaMoneyMultiplier: '',
@@ -302,6 +304,23 @@ export default function TradeStudio() {
                       </Select>
                       <div className="text-xs text-gray-500 mt-1">
                         Tần suất bot kiểm tra điều kiện
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="minPriceDropPercent"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-gray-300">% Giảm giá tối thiểu (Điều kiện 1) *</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="number" step="0.1" placeholder="VD: 1" className="bg-gray-900 border-gray-700 placeholder:text-xs placeholder:text-gray-600" data-testid="input-min-price-drop" />
+                      </FormControl>
+                      <div className="text-xs text-gray-500 mt-1">
+                        Giá phải giảm {'>='} X% so với lần check trước
                       </div>
                       <FormMessage />
                     </FormItem>
