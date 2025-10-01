@@ -4,6 +4,7 @@ import { Progress } from "@/components/ui/progress";
 import { TradingBot, DexScreenerTokenData, TradingRule } from "@shared/schema";
 import { CheckCircle2, XCircle, TrendingDown, Shield, RefreshCw } from "lucide-react";
 import { evaluateAllRules, evaluateRule } from "@/lib/ruleEvaluator";
+import { getTradingConditions } from "@/components/trading-conditions-panel";
 
 interface EntryConditionsMonitorProps {
   botId: string;
@@ -75,7 +76,9 @@ export function EntryConditionsMonitor({ botId }: EntryConditionsMonitorProps) {
     );
   }
 
-  const buyRules = (bot.buyRules as TradingRule[]) || [];
+  // Use bot's rules if exists, otherwise use default trading conditions
+  const botRules = (bot.buyRules as TradingRule[]) || [];
+  const buyRules = botRules.length > 0 ? botRules : getTradingConditions();
   
   const getTimeframeName = (timeframe: string): string => {
     switch (timeframe) {
@@ -183,24 +186,22 @@ export function EntryConditionsMonitor({ botId }: EntryConditionsMonitorProps) {
             )}
           </div>
           <div className="space-y-2">
-            {buyRules.length > 0 ? (
-              <>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-gray-400">Tiến độ:</span>
-                  <span className={`font-semibold ${isCondition2Met ? 'text-blue-400' : 'text-gray-400'}`}>
-                    {metRulesCount}/{totalRulesCount} điều kiện đạt
-                  </span>
-                </div>
-                <Progress 
-                  value={rulesProgress} 
-                  className="h-2 bg-gray-700"
-                  indicatorClassName="bg-blue-500"
-                  data-testid="condition-2-progress"
-                />
-              </>
-            ) : (
-              <div className="text-xs text-gray-400">Chưa thiết lập điều kiện</div>
-            )}
+            <>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-gray-400">
+                  {botRules.length === 0 ? 'Tiến độ (mặc định):' : 'Tiến độ:'}
+                </span>
+                <span className={`font-semibold ${isCondition2Met ? 'text-blue-400' : 'text-gray-400'}`}>
+                  {metRulesCount}/{totalRulesCount} điều kiện đạt
+                </span>
+              </div>
+              <Progress 
+                value={rulesProgress} 
+                className="h-2 bg-gray-700"
+                indicatorClassName="bg-blue-500"
+                data-testid="condition-2-progress"
+              />
+            </>
           </div>
         </div>
 
