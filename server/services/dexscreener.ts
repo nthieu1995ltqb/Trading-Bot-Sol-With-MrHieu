@@ -69,11 +69,14 @@ export class DexScreenerService {
     };
   }
 
-  async getTokenPair(chainId: string, pairId: string): Promise<DexScreenerTokenData | null> {
+  async getTokenPair(chainId: string, pairId: string, ttl?: number): Promise<DexScreenerTokenData | null> {
     const cacheKey = `${chainId}:${pairId}`;
     const cached = this.cache.get(cacheKey);
     
-    if (cached && Date.now() - cached.timestamp < this.cacheTimeout) {
+    // Use custom ttl if provided, otherwise use default cacheTimeout
+    const effectiveTtl = ttl !== undefined ? ttl : this.cacheTimeout;
+    
+    if (cached && Date.now() - cached.timestamp < effectiveTtl) {
       return cached.data;
     }
 

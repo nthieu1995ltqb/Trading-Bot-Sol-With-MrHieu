@@ -52,7 +52,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/token/:chainId/:pairId', async (req, res) => {
     try {
       const { chainId, pairId } = req.params;
-      const tokenData = await dexScreenerService.getTokenPair(chainId, pairId);
+      const { ttl } = req.query;
+      
+      // Parse and validate ttl parameter (min 1s to prevent abuse)
+      let cacheTtl: number | undefined;
+      if (ttl) {
+        const parsed = parseInt(ttl as string);
+        if (!isNaN(parsed) && parsed >= 1000) {
+          cacheTtl = parsed;
+        }
+      }
+      
+      const tokenData = await dexScreenerService.getTokenPair(chainId, pairId, cacheTtl);
       
       if (!tokenData) {
         return res.status(404).json({ error: 'Token pair not found' });

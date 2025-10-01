@@ -3,9 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { CandlesChart } from '@/components/candles-chart';
-import { DexToolsChart } from '@/components/dextools-chart';
-import { DexScreenerChart } from '@/components/dexscreener-chart';
+import { TokenDashboard } from '@/components/token-dashboard';
 import { BotStatus } from '@/components/bot-status';
 import { BotTradeHistory } from '@/components/bot-trade-history';
 import { Card } from '@/components/ui/card';
@@ -29,12 +27,9 @@ const botFormSchema = insertBotSchema.extend({
 
 type BotFormValues = z.infer<typeof botFormSchema>;
 
-type ChartSource = 'custom' | 'dextools' | 'dexscreener';
-
 export default function TradeStudio() {
   const [selectedBot, setSelectedBot] = useState<TradingBot | null>(null);
   const [searchPairId, setSearchPairId] = useState('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
-  const [chartSource, setChartSource] = useState<ChartSource>('custom');
   const { toast } = useToast();
   
   const chainId = 'solana';
@@ -108,8 +103,6 @@ export default function TradeStudio() {
     createBotMutation.mutate(payload);
   };
 
-  const timeframe = form.watch('timeframe') as '5s' | '1m' | '5m';
-
   return (
     <div className="h-screen flex flex-col bg-black text-white">
       {/* Header */}
@@ -119,70 +112,16 @@ export default function TradeStudio() {
         </h1>
       </div>
 
-      {/* Main Layout: Chart + Sidebar */}
+      {/* Main Layout: Token Dashboard + Sidebar */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left: Chart Section (70%) */}
+        {/* Left: Token Dashboard (70%) */}
         <div className="flex-1 flex flex-col p-4 overflow-auto">
-          {/* Chart Source Selector */}
-          <div className="mb-3 flex items-center gap-3">
-            <Label className="text-sm text-gray-400">Nguồn Chart:</Label>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant={chartSource === 'custom' ? 'default' : 'outline'}
-                onClick={() => setChartSource('custom')}
-                className={chartSource === 'custom' ? 'bg-blue-600 hover:bg-blue-700' : ''}
-                data-testid="button-chart-custom"
-              >
-                Custom
-              </Button>
-              <Button
-                size="sm"
-                variant={chartSource === 'dextools' ? 'default' : 'outline'}
-                onClick={() => setChartSource('dextools')}
-                className={chartSource === 'dextools' ? 'bg-blue-600 hover:bg-blue-700' : ''}
-                data-testid="button-chart-dextools"
-              >
-                DEXTools
-              </Button>
-              <Button
-                size="sm"
-                variant={chartSource === 'dexscreener' ? 'default' : 'outline'}
-                onClick={() => setChartSource('dexscreener')}
-                className={chartSource === 'dexscreener' ? 'bg-yellow-600 hover:bg-yellow-700' : 'border-yellow-700/50'}
-                data-testid="button-chart-dexscreener"
-              >
-                DexScreener (Thử nghiệm)
-              </Button>
-            </div>
-          </div>
-
-          {/* Conditional Chart Rendering */}
-          {chartSource === 'custom' && (
-            <CandlesChart 
-              chainId={chainId}
-              pairId={searchPairId}
-              timeframe={timeframe}
-              tokenSymbol={tokenData?.baseToken.symbol}
-            />
-          )}
-          
-          {chartSource === 'dextools' && (
-            <DexToolsChart 
-              chainId={chainId}
-              pairId={searchPairId}
-              tokenSymbol={tokenData?.baseToken.symbol}
-            />
-          )}
-          
-          {chartSource === 'dexscreener' && (
-            <DexScreenerChart 
-              chainId={chainId}
-              pairId={searchPairId}
-              tokenSymbol={tokenData?.baseToken.symbol}
-              onFallback={() => setChartSource('dextools')}
-            />
-          )}
+          {/* Token Dashboard */}
+          <TokenDashboard 
+            chainId={chainId}
+            pairId={searchPairId}
+            tokenSymbol={tokenData?.baseToken.symbol}
+          />
 
           {/* Bottom: Bot Status and Trade History */}
           <div className="mt-4">
@@ -276,44 +215,31 @@ export default function TradeStudio() {
                   )}
                 />
 
-                {chartSource === 'custom' && (
-                  <FormField
-                    control={form.control}
-                    name="timeframe"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-gray-300">Timeframe</FormLabel>
-                        <div className="flex gap-2">
-                          {(['5s', '1m', '5m'] as const).map((tf) => (
-                            <Button
-                              key={tf}
-                              type="button"
-                              size="sm"
-                              variant={field.value === tf ? 'default' : 'outline'}
-                              onClick={() => field.onChange(tf)}
-                              className={field.value === tf ? 'bg-blue-600 hover:bg-blue-700' : ''}
-                              data-testid={`button-timeframe-${tf}`}
-                            >
-                              {tf}
-                            </Button>
-                          ))}
-                        </div>
-                        <div className="text-xs text-gray-500 mt-1">
-                          (Chỉ cho Custom chart)
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                )}
-                
-                {chartSource !== 'custom' && (
-                  <div className="rounded-lg border border-gray-700 p-3 bg-gray-900/50">
-                    <div className="text-xs text-gray-400">
-                      ℹ️ Timeframe được điều khiển bởi widget {chartSource === 'dextools' ? 'DEXTools' : 'DexScreener'}
-                    </div>
-                  </div>
-                )}
+                <FormField
+                  control={form.control}
+                  name="timeframe"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-gray-300">Timeframe (Bot Polling)</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger className="bg-gray-900 border-gray-700" data-testid="select-timeframe">
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="5s">5 giây</SelectItem>
+                          <SelectItem value="1m">1 phút</SelectItem>
+                          <SelectItem value="5m">5 phút</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <div className="text-xs text-gray-500 mt-1">
+                        Tần suất bot kiểm tra điều kiện
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <FormField
                   control={form.control}
