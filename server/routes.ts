@@ -406,7 +406,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const dcaCount = currentCycleTrades.filter(t => t.eventType === 'DCA').length;
       
       // Calculate invested amount in current cycle
-      const investedAmount = buyTrades.reduce((sum, t) => 
+      const currentCycleInvested = buyTrades.reduce((sum, t) => 
         sum + parseFloat(t.usdtSpent || '0'), 0
       );
       
@@ -415,18 +415,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         sum + parseFloat(t.tokenQuantity || '0'), 0
       );
       
-      // Calculate average price
-      const avgPrice = totalTokens > 0 ? investedAmount / totalTokens : 0;
+      // Calculate average price for current cycle
+      const avgPrice = totalTokens > 0 ? currentCycleInvested / totalTokens : 0;
       
       // Get current price from DexScreener
       const tokenData = await dexScreenerService.getTokenPair(bot.chainId, bot.pairId);
       const currentPrice = tokenData ? parseFloat(tokenData.priceUsd) : 0;
       
-      // Calculate PNL%
-      const currentValue = totalTokens * currentPrice;
-      const pnlPercent = investedAmount > 0 ? ((currentValue - investedAmount) / investedAmount) * 100 : 0;
-      
-      // Group trades by cycle for history
+      // Calculate TOTAL PNL% across ALL cycles (completed + current)
+      // Group trades by cycle
       const cycleMap = new Map<number, typeof trades>();
       trades.forEach(trade => {
         const cycleNum = trade.cycleNumber ?? 1;
@@ -436,7 +433,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
         cycleMap.get(cycleNum)!.push(trade);
       });
       
-      // Build cycle history
+      let totalInvestedAllCycles = 0;
+      let totalValueAllCycles = 0;
+      
+      cycleMap.forEach((cycleTrades, cycleNum) => {
+        const cycleBuyTrades = cycleTrades.filter(t => t.eventType === 'BUY' || t.eventType === 'DCA');
+        const cycleSellEvent = cycleTrades.find(t => t.eventType === 'SELL');
+        
+        const cycleInvested = cycleBuyTrades.reduce((sum, t) => 
+          sum + parseFloat(t.usdtSpent || '0'), 0
+        );
+        
+        totalInvestedAllCycles += cycleInvested;
+        
+        if (cycleSellEvent) {
+          // Completed cycle: use SELL value
+          totalValueAllCycles += Math.abs(parseFloat(cycleSellEvent.usdtSpent || '0'));
+        } else if (cycleNum === currentCycle) {
+          // Current running cycle: use current market value
+          const cycleTokens = cycleBuyTrades.reduce((sum, t) => 
+            sum + parseFloat(t.tokenQuantity || '0'), 0
+          );
+          totalValueAllCycles += cycleTokens * currentPrice;
+        }
+        // If cycle has no SELL and is not current, it's abandoned - skip value
+      });
+      
+      const pnlPercent = totalInvestedAllCycles > 0 
+        ? ((totalValueAllCycles - totalInvestedAllCycles) / totalInvestedAllCycles) * 100 
+        : 0;
+      
+      // Build cycle history (reuse cycleMap from above)
       const cycleHistory = Array.from(cycleMap.entries())
         .map(([cycleNum, cycleTrades]) => {
           const buyEvents = cycleTrades.filter(t => t.eventType === 'BUY' || t.eventType === 'DCA');
@@ -500,7 +527,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         bot,
         currentStats: {
           pnlPercent: pnlPercent.toFixed(2),
-          investedAmount: investedAmount.toFixed(2),
+          investedAmount: totalInvestedAllCycles.toFixed(2),
           currentCycle: `${currentCycle}/${bot.maxRestartCycles === 999999 ? '∞' : bot.maxRestartCycles}`,
           dcaCount: `${dcaCount}/${bot.maxDcaCount || 3}`,
           currentPrice: currentPrice.toFixed(8),
