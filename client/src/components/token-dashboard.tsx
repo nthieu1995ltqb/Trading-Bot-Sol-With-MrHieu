@@ -8,6 +8,7 @@ import { ArrowUp, ArrowDown, ExternalLink, TrendingUp, DollarSign, Activity, Clo
 import { formatDistanceToNow } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import type { DexScreenerTokenData } from '@shared/schema';
+import { TradingConditionsPanel } from './trading-conditions-panel';
 
 interface TokenDashboardProps {
   chainId: string;
@@ -173,6 +174,9 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
           </Select>
         </div>
       </div>
+
+      {/* Trading Conditions */}
+      <TradingConditionsPanel />
 
       {/* Metrics Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

@@ -174,8 +174,29 @@ export const TradingRuleSchema = z.object({
     "liquidity_usd", "marketCap", "priceUsd"
   ]),
   operator: z.enum([">", "<", ">=", "<=", "="]),
-  value: z.number(),
+  value: z.number().optional(),
+  compareToMetric: z.enum([
+    "txns_m5_buys", "txns_m5_sells", "txns_h1_buys", "txns_h1_sells",
+    "txns_h6_buys", "txns_h6_sells", "txns_h24_buys", "txns_h24_sells",
+    "volume_m5", "volume_h1", "volume_h6", "volume_h24",
+    "priceChange_m5", "priceChange_h1", "priceChange_h6", "priceChange_h24",
+    "liquidity_usd", "marketCap", "priceUsd"
+  ]).optional(),
+  sumWithMetric: z.enum([
+    "txns_m5_buys", "txns_m5_sells", "txns_h1_buys", "txns_h1_sells",
+    "txns_h6_buys", "txns_h6_sells", "txns_h24_buys", "txns_h24_sells",
+    "volume_m5", "volume_h1", "volume_h6", "volume_h24",
+    "priceChange_m5", "priceChange_h1", "priceChange_h6", "priceChange_h24",
+    "liquidity_usd", "marketCap", "priceUsd"
+  ]).optional(),
   logicalOperator: z.enum(["AND", "OR"]).optional(),
+}).refine((data) => {
+  // Must have either value or compareToMetric (but not both)
+  const hasValue = data.value !== undefined;
+  const hasCompareToMetric = data.compareToMetric !== undefined;
+  return hasValue !== hasCompareToMetric; // XOR: exactly one must be true
+}, {
+  message: "Rule must have either 'value' or 'compareToMetric', but not both"
 });
 
 export const TradingRulesSchema = z.array(TradingRuleSchema);
