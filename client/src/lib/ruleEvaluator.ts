@@ -27,43 +27,43 @@ const METRIC_CATEGORIES: Record<string, MetricCategory> = {
 function getMetricValue(metric: string, tokenData: DexScreenerTokenData): number {
   switch (metric) {
     case "txns_m5_buys":
-      return tokenData.txns.m5.buys;
+      return tokenData?.txns?.m5?.buys ?? 0;
     case "txns_m5_sells":
-      return tokenData.txns.m5.sells;
+      return tokenData?.txns?.m5?.sells ?? 0;
     case "txns_h1_buys":
-      return tokenData.txns.h1.buys;
+      return tokenData?.txns?.h1?.buys ?? 0;
     case "txns_h1_sells":
-      return tokenData.txns.h1.sells;
+      return tokenData?.txns?.h1?.sells ?? 0;
     case "txns_h6_buys":
-      return tokenData.txns.h6.buys;
+      return tokenData?.txns?.h6?.buys ?? 0;
     case "txns_h6_sells":
-      return tokenData.txns.h6.sells;
+      return tokenData?.txns?.h6?.sells ?? 0;
     case "txns_h24_buys":
-      return tokenData.txns.h24.buys;
+      return tokenData?.txns?.h24?.buys ?? 0;
     case "txns_h24_sells":
-      return tokenData.txns.h24.sells;
+      return tokenData?.txns?.h24?.sells ?? 0;
     case "volume_m5":
-      return tokenData.volume.m5;
+      return tokenData?.volume?.m5 ?? 0;
     case "volume_h1":
-      return tokenData.volume.h1;
+      return tokenData?.volume?.h1 ?? 0;
     case "volume_h6":
-      return tokenData.volume.h6;
+      return tokenData?.volume?.h6 ?? 0;
     case "volume_h24":
-      return tokenData.volume.h24;
+      return tokenData?.volume?.h24 ?? 0;
     case "priceChange_m5":
-      return tokenData.priceChange.m5;
+      return tokenData?.priceChange?.m5 ?? 0;
     case "priceChange_h1":
-      return tokenData.priceChange.h1;
+      return tokenData?.priceChange?.h1 ?? 0;
     case "priceChange_h6":
-      return tokenData.priceChange.h6;
+      return tokenData?.priceChange?.h6 ?? 0;
     case "priceChange_h24":
-      return tokenData.priceChange.h24;
+      return tokenData?.priceChange?.h24 ?? 0;
     case "liquidity_usd":
-      return tokenData.liquidity.usd;
+      return tokenData?.liquidity?.usd ?? 0;
     case "marketCap":
-      return tokenData.marketCap;
+      return tokenData?.marketCap ?? 0;
     case "priceUsd":
-      return parseFloat(tokenData.priceUsd);
+      return tokenData?.priceUsd ? parseFloat(tokenData.priceUsd) : 0;
     default:
       return 0;
   }
@@ -127,11 +127,8 @@ export function getMetricCategory(metric: string): MetricCategory | undefined {
 export function getCategoryRules(rules: TradingRule[], category: MetricCategory): TradingRule[] {
   return rules.filter(rule => {
     const ruleCategory = getMetricCategory(rule.metric);
-    const sumCategory = rule.sumWithMetric ? getMetricCategory(rule.sumWithMetric) : undefined;
-    const compareCategory = rule.compareToMetric ? getMetricCategory(rule.compareToMetric) : undefined;
-    
-    // Include rule if any of its metrics belong to this category
-    return ruleCategory === category || sumCategory === category || compareCategory === category;
+    // Only include rules where the primary metric matches the category
+    return ruleCategory === category;
   });
 }
 
@@ -143,7 +140,13 @@ export function evaluateCategoryRules(
   const categoryRules = getCategoryRules(rules, category);
   if (categoryRules.length === 0) return false;
   
-  return evaluateRules(categoryRules, tokenData);
+  // Normalize filtered rules to use AND-only within category to avoid operator mismatch
+  const normalizedRules = categoryRules.map(rule => ({
+    ...rule,
+    logicalOperator: 'AND' as const
+  }));
+  
+  return evaluateRules(normalizedRules, tokenData);
 }
 
 export function evaluateAllRules(rules: TradingRule[], tokenData: DexScreenerTokenData): boolean {
