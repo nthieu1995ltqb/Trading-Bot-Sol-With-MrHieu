@@ -4,7 +4,7 @@
 
 This project is a Solana trading bot application designed to monitor token pairs on decentralized exchanges (DEX) and execute automated trades based on user-defined rules. It supports both demo and live trading modes, enabling strategy testing with virtual funds before real capital deployment. The bot integrates with the DexScreener API for real-time token data, evaluates custom trading rules (buy conditions, DCA, take profit, stop loss), and can automate trade execution. The application features a Vietnamese language interface and focuses on Solana blockchain tokens, with potential for expansion to other chains. Its purpose is to provide an efficient and automated trading solution for Solana-based assets.
 
-**Trade Studio Redesign (October 2025):** The application has been completely redesigned with a single-page TradingView-style layout featuring integrated candlestick charts, auto DCA-only mode (manual mode removed), and timeframe selection (5s/1m/5m). The new Trade Studio interface is now the default landing page, replacing the previous multi-step wizard.
+**Trade Studio Redesign (October 2025):** The application has been completely redesigned with a single-page layout featuring a real-time token information dashboard powered by DexScreener API, auto DCA-only mode (manual mode removed), and timeframe selection (5s/1m/5m) for bot polling intervals. The new Trade Studio interface is now the default landing page, replacing the previous multi-step wizard and chart visualization system.
 
 ## User Preferences
 
@@ -28,6 +28,28 @@ The project uses PostgreSQL, managed by Drizzle ORM, for persistent data storage
 - **Internationalization:** Vietnamese language interface.
 
 ## Key Features
+
+### Real-Time Token Dashboard (October 1, 2025)
+Replaces the previous chart visualization system with a comprehensive real-time token information dashboard:
+
+**Features:**
+- **Configurable Update Intervals:** User can select refresh rate from 1s, 5s, 10s, 30s, 1m, 5m, 30m, 1h, 4h, to 1d
+- **Live Metrics Display:** Comprehensive grid showing price, 24h change, volume (m5/h1/h24), liquidity (USD/base/quote), transactions (m5/h1/h24), market data (FDV, Market Cap), and pool information
+- **Real-time Updates:** Data automatically refreshes based on selected interval with visual loading indicator
+- **DexScreener Integration:** Links to external DexScreener page for detailed chart analysis
+- **Persistent Settings:** User's preferred update interval saved to localStorage
+
+**Technical Implementation:**
+- Component: `TokenDashboard` in `client/src/components/token-dashboard.tsx`
+- API Endpoint: `GET /api/token/:chainId/:pairId?ttl={milliseconds}` with optional TTL parameter for cache control
+- Backend Cache: Server-side caching with configurable TTL (minimum 1000ms) to respect sub-5s refresh intervals
+- Query Management: TanStack Query with custom queryFn passing `ttl` parameter to honor aggressive polling intervals
+- Replaced Components: Deprecated and removed `CandlesChart`, `DexToolsChart`, `DexScreenerChart` components
+
+**Design Rationale:**
+- Shift from chart visualization to comprehensive metric display provides more actionable data
+- Configurable intervals (1s-1d) allow users to balance real-time updates with API rate limits
+- TTL parameter ensures backend cache respects frontend refresh requirements
 
 ### Trading Cycle Management
 The bot supports flexible cycle configuration in the risk management section (Step 4):

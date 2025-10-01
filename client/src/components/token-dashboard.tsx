@@ -43,6 +43,15 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
 
   const { data: tokenData, isLoading, error, isFetching } = useQuery<DexScreenerTokenData>({
     queryKey: ['/api/token', chainId, pairId, updateInterval],
+    queryFn: async () => {
+      const res = await fetch(`/api/token/${chainId}/${pairId}?ttl=${updateInterval}`, {
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        throw new Error(`${res.status}: ${res.statusText}`);
+      }
+      return res.json();
+    },
     refetchInterval: updateInterval,
     refetchIntervalInBackground: true,
   });
