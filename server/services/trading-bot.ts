@@ -105,6 +105,14 @@ export class TradingBotService {
           await this.checkExitConditions(latestBot, tokenData);
           break;
       }
+      
+      // Update lastCheckedPrice once per cycle for next cycle's comparison
+      // This ensures consistent 5-second (or timeframe) price tracking
+      // BUT: Skip update if bot was reset (lastCheckedPrice set to null during exit/restart)
+      const postCheckBot = await storage.getBot(latestBot.id);
+      if (postCheckBot && postCheckBot.isActive && postCheckBot.lastCheckedPrice !== null) {
+        await storage.updateBot(latestBot.id, { lastCheckedPrice: currentPrice.toString() });
+      }
     } catch (error) {
       console.error(`Error processing bot cycle for ${bot.id}:`, error);
     } finally {
@@ -121,12 +129,8 @@ export class TradingBotService {
     // Validate minDropPercent parameter
     if (!Number.isFinite(minDropPercent)) {
       console.log(`Bot ${bot.id} minPriceDropPercent is invalid, skipping entry check`);
-      await storage.updateBot(bot.id, { lastCheckedPrice: currentPrice.toString() });
       return;
     }
-    
-    // Always update lastCheckedPrice for next cycle
-    await storage.updateBot(bot.id, { lastCheckedPrice: currentPrice.toString() });
     
     // If this is first check (no lastPrice), skip entry check this cycle
     if (lastPrice === null) {
@@ -134,7 +138,7 @@ export class TradingBotService {
       return;
     }
     
-    // Calculate price drop percentage
+    // Calculate price drop percentage (based on price from previous cycle)
     const priceDropPercent = ((lastPrice - currentPrice) / lastPrice) * 100;
     
     // CONDITION 1: Check if price dropped enough
@@ -225,9 +229,6 @@ export class TradingBotService {
       // Execute DCA with calculated amount
       await this.executeBuy(bot, tokenData, "DCA", orderAmount.toString());
     }
-    
-    // Always update lastCheckedPrice for next tick
-    await storage.updateBot(bot.id, { lastCheckedPrice: currentPrice.toString() });
   }
 
   private async checkExitConditions(bot: TradingBot, tokenData: DexScreenerTokenData): Promise<void> {
@@ -260,9 +261,6 @@ export class TradingBotService {
       await this.handleBotExitOrRestart(bot, tokenData, profitPercent, "stop loss");
       return;
     }
-    
-    // Update lastCheckedPrice for next tick (if not already updated by DCA check)
-    await storage.updateBot(bot.id, { lastCheckedPrice: currentPrice.toString() });
   }
 
   private async handleBotExitOrRestart(bot: TradingBot, tokenData: DexScreenerTokenData, profitPercent: number, reason: string): Promise<void> {

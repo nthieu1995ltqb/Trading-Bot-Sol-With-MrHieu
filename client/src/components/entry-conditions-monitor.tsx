@@ -96,6 +96,7 @@ export function EntryConditionsMonitor({ botId }: EntryConditionsMonitorProps) {
   const timeframeName = getTimeframeName(bot.timeframe);
   
   // Calculate actual price drop from lastCheckedPrice
+  // Only show % change when bot is WAITING_FOR_ENTRY (not after entering position)
   const currentPrice = parseFloat(tokenData.priceUsd);
   const lastPrice = bot.lastCheckedPrice ? parseFloat(bot.lastCheckedPrice) : null;
   const minDropPercent = bot.minPriceDropPercent ? parseFloat(bot.minPriceDropPercent) : 0;
@@ -103,7 +104,8 @@ export function EntryConditionsMonitor({ botId }: EntryConditionsMonitorProps) {
   let priceDropPercent: number | null = null;
   let isCondition1Met = false;
   
-  if (lastPrice !== null && lastPrice > 0) {
+  // Only calculate price change when bot is waiting for entry
+  if (bot.status === "WAITING_FOR_ENTRY" && lastPrice !== null && lastPrice > 0) {
     priceDropPercent = ((lastPrice - currentPrice) / lastPrice) * 100;
     isCondition1Met = priceDropPercent >= minDropPercent;
   }
