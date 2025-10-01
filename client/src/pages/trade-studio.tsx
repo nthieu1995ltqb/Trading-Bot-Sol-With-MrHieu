@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { TokenDashboard } from '@/components/token-dashboard';
 import { BotStatus } from '@/components/bot-status';
 import { BotTradeHistory } from '@/components/bot-trade-history';
+import { BotDetailModal } from '@/components/bot-detail-modal';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -28,7 +29,8 @@ const botFormSchema = insertBotSchema.extend({
 type BotFormValues = z.infer<typeof botFormSchema>;
 
 export default function TradeStudio() {
-  const [selectedBot, setSelectedBot] = useState<TradingBot | null>(null);
+  const [selectedBotId, setSelectedBotId] = useState<string | null>(null);
+  const [modalBotId, setModalBotId] = useState<string | null>(null);
   const [searchPairId, setSearchPairId] = useState('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
   const { toast } = useToast();
   
@@ -43,6 +45,9 @@ export default function TradeStudio() {
     queryKey: ['/api/bots'],
     refetchInterval: 5000,
   });
+
+  // Derive selected bot from selectedBotId
+  const selectedBot = selectedBotId ? bots.find(b => b.id === selectedBotId) || null : null;
 
   const form = useForm<BotFormValues>({
     resolver: zodResolver(botFormSchema),
@@ -79,7 +84,8 @@ export default function TradeStudio() {
     onSuccess: (bot) => {
       toast({ title: 'Bot đã được tạo thành công!' });
       queryClient.invalidateQueries({ queryKey: ['/api/bots'] });
-      setSelectedBot(bot);
+      setSelectedBotId(bot.id);
+      setModalBotId(bot.id);
       form.reset();
     },
     onError: () => {
@@ -149,7 +155,10 @@ export default function TradeStudio() {
                       <BotStatus 
                         key={bot.id} 
                         bot={bot} 
-                        onBotClick={() => setSelectedBot(bot)}
+                        onBotClick={() => {
+                          setSelectedBotId(bot.id);
+                          setModalBotId(bot.id);
+                        }}
                       />
                     ))}
                   </div>
@@ -424,6 +433,11 @@ export default function TradeStudio() {
           </div>
         </div>
       </div>
+
+      <BotDetailModal
+        botId={modalBotId}
+        onClose={() => setModalBotId(null)}
+      />
     </div>
   );
 }

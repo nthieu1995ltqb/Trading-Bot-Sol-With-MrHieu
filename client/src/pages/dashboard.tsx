@@ -30,7 +30,9 @@ export default function Dashboard() {
   const [activeView, setActiveView] = useState<"create" | "dashboard" | "history">("create");
   const [botToComplete, setBotToComplete] = useState<string | null>(null);
   const [selectedBotId, setSelectedBotId] = useState<string | null>(null);
+  const [modalBotId, setModalBotId] = useState<string | null>(null);
   const { toast } = useToast();
+
 
   const { data: bots = [], isLoading } = useQuery<TradingBot[]>({
     queryKey: ["/api/bots"],
@@ -178,7 +180,14 @@ export default function Dashboard() {
                 <div className="text-sm text-muted-foreground">Chưa có bot nào đang chạy</div>
               ) : (
                 activeBots.map((bot) => (
-                  <BotStatus key={bot.id} bot={bot} onBotClick={() => setSelectedBotId(bot.id)} />
+                  <BotStatus 
+                    key={bot.id} 
+                    bot={bot} 
+                    onBotClick={() => {
+                      setSelectedBotId(bot.id);
+                      setModalBotId(bot.id);
+                    }} 
+                  />
                 ))
               )}
             </div>
@@ -261,7 +270,10 @@ export default function Dashboard() {
                                 size="sm"
                                 variant="outline"
                                 className="flex-1"
-                                onClick={() => setSelectedBotId(bot.id)}
+                                onClick={() => {
+                                  setSelectedBotId(bot.id);
+                                  setModalBotId(bot.id);
+                                }}
                                 data-testid={`button-view-details-${bot.id}`}
                               >
                                 Chi tiết
@@ -363,8 +375,8 @@ export default function Dashboard() {
       </AlertDialog>
 
       <BotDetailModal
-        botId={selectedBotId}
-        onClose={() => setSelectedBotId(null)}
+        botId={modalBotId}
+        onClose={() => setModalBotId(null)}
       />
     </div>
   );
