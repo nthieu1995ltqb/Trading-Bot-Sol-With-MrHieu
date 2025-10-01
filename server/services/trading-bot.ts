@@ -4,7 +4,6 @@ import { TradingBot, TradingRule, DexScreenerTokenData } from "@shared/schema";
 
 export class TradingBotService {
   private pollingIntervals = new Map<string, NodeJS.Timeout>();
-  private previousPrices = new Map<string, number>(); // Track previous prices for price drop calculation
 
   async startBot(botId: string): Promise<boolean> {
     const bot = await storage.getBot(botId);
@@ -18,17 +17,27 @@ export class TradingBotService {
       return true;
     }
 
-    // Clear any previous price tracking state for fresh start
-    this.previousPrices.delete(botId);
+    // Determine polling interval based on timeframe
+    const timeframe = bot.timeframe || '5s';
+    const pollingMs = this.getPollingInterval(timeframe);
 
     // Start polling for this bot
     const interval = setInterval(async () => {
       await this.processBotCycle(bot);
-    }, 5000); // Poll every 5 seconds
+    }, pollingMs);
 
     this.pollingIntervals.set(botId, interval);
-    console.log(`Started trading bot ${botId} for pair ${bot.chainId}:${bot.pairId}`);
+    console.log(`Started trading bot ${botId} for pair ${bot.chainId}:${bot.pairId} with ${timeframe} timeframe (polling every ${pollingMs}ms)`);
     return true;
+  }
+
+  private getPollingInterval(timeframe: string): number {
+    switch (timeframe) {
+      case '5s': return 5000;
+      case '1m': return 60000;
+      case '5m': return 300000;
+      default: return 5000;
+    }
   }
 
   async stopBot(botId: string): Promise<boolean> {
@@ -43,9 +52,6 @@ export class TradingBotService {
       clearInterval(interval);
       this.pollingIntervals.delete(botId);
     }
-    
-    // Cleanup price tracking state
-    this.previousPrices.delete(botId);
     
     // Always update isActive to false (idempotent)
     await storage.updateBot(botId, { isActive: false });
@@ -91,43 +97,13 @@ export class TradingBotService {
   }
 
   private async checkEntryConditions(bot: TradingBot, tokenData: DexScreenerTokenData): Promise<void> {
-    const currentPrice = parseFloat(tokenData.priceUsd);
     const buyRules = bot.buyRules as TradingRule[];
     
-    // Điều kiện 1: Kiểm tra % giảm giá (nếu được thiết lập)
-    if (bot.priceDropTriggerPercent) {
-      const previousPrice = this.previousPrices.get(bot.id);
-      
-      // Chu kỳ đầu tiên: lưu giá làm baseline và return (không kiểm tra điều kiện 2)
-      if (previousPrice === undefined) {
-        this.previousPrices.set(bot.id, currentPrice);
-        console.log(`Bot ${bot.id} initialized baseline price at $${currentPrice}`);
-        return;
-      }
-      
-      const priceDropPercent = ((previousPrice - currentPrice) / previousPrice) * 100;
-      
-      // Nếu giá chưa giảm đủ % được thiết lập, cập nhật giá và return
-      if (priceDropPercent < parseFloat(bot.priceDropTriggerPercent)) {
-        this.previousPrices.set(bot.id, currentPrice);
-        return;
-      }
-      
-      // Giá đã giảm đủ %, tiếp tục kiểm tra điều kiện 2
-      console.log(`Bot ${bot.id} price dropped ${priceDropPercent.toFixed(2)}% (required: ${bot.priceDropTriggerPercent}%), checking other conditions...`);
-      
-      // Cập nhật giá hiện tại để so sánh chu kỳ tiếp theo
-      this.previousPrices.set(bot.id, currentPrice);
-    }
-    
-    // Điều kiện 2: Kiểm tra các điều kiện khác (volume, txns, etc.)
+    // Check buy rules (volume, txns, etc.)
     if (this.evaluateRules(buyRules, tokenData)) {
       await this.executeBuy(bot, tokenData, "BUY");
       await storage.updateBot(bot.id, { status: "ENTERED" });
       console.log(`Bot ${bot.id} entered position at $${tokenData.priceUsd}`);
-      
-      // Reset previous price sau khi mua
-      this.previousPrices.delete(bot.id);
     }
   }
 
@@ -139,21 +115,8 @@ export class TradingBotService {
       return; // Max DCA reached
     }
     
-    // Check DCA mode
-    const dcaMode = bot.dcaMode || "manual";
-    
-    if (dcaMode === "auto") {
-      await this.checkAutoDcaConditions(bot, tokenData, currentDcaCount);
-    } else {
-      // Manual mode: use dcaRules
-      const dcaRules = bot.dcaRules as TradingRule[];
-      if (this.evaluateRules(dcaRules, tokenData)) {
-        await this.executeBuy(bot, tokenData, "DCA");
-        const newStatus = `DCA_${currentDcaCount + 1}` as any;
-        await storage.updateBot(bot.id, { status: newStatus });
-        console.log(`Bot ${bot.id} executed DCA ${currentDcaCount + 1} at $${tokenData.priceUsd}`);
-      }
-    }
+    // Auto DCA only mode
+    await this.checkAutoDcaConditions(bot, tokenData, currentDcaCount);
   }
 
   private async checkAutoDcaConditions(bot: TradingBot, tokenData: DexScreenerTokenData, currentDcaCount: number): Promise<void> {
@@ -290,9 +253,6 @@ export class TradingBotService {
       isActive: true,
       isCompleted: false
     });
-    
-    // Clear price tracking for fresh start
-    this.previousPrices.delete(bot.id);
     
     console.log(`Bot ${bot.id} restarted for cycle ${nextCycle}/${bot.maxRestartCycles}`);
   }
