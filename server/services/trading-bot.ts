@@ -317,19 +317,30 @@ export class TradingBotService {
   }
 
   private evaluateRule(rule: TradingRule, tokenData: DexScreenerTokenData): boolean {
-    const value = this.getMetricValue(rule.metric, tokenData);
+    let leftValue = this.getMetricValue(rule.metric, tokenData);
+    
+    // If sumWithMetric is provided, add the values
+    if (rule.sumWithMetric) {
+      const sumValue = this.getMetricValue(rule.sumWithMetric, tokenData);
+      leftValue += sumValue;
+    }
+    
+    // Determine the comparison value (either a static value or another metric)
+    const rightValue = rule.compareToMetric 
+      ? this.getMetricValue(rule.compareToMetric, tokenData)
+      : (rule.value ?? 0);
     
     switch (rule.operator) {
       case ">":
-        return value > rule.value;
+        return leftValue > rightValue;
       case "<":
-        return value < rule.value;
+        return leftValue < rightValue;
       case ">=":
-        return value >= rule.value;
+        return leftValue >= rightValue;
       case "<=":
-        return value <= rule.value;
+        return leftValue <= rightValue;
       case "=":
-        return value === rule.value;
+        return leftValue === rightValue;
       default:
         return false;
     }

@@ -15,6 +15,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { TokenInfo } from "./token-info";
 import { RuleBuilder } from "./rule-builder";
 import { TradingRulesSchema } from "@shared/schema";
+import { getTradingConditions } from "./trading-conditions-panel";
 
 const createBotSchema = z.object({
   name: z.string().min(1, "Tên bot không được để trống"),
@@ -111,12 +112,12 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
       takeProfitPercent: "20",
       stopLossPercent: "30",
       priceDropTriggerPercent: "",
-      buyRules: [],
-      dcaRules: [],
-      dcaMode: "manual",
-      dcaBaseDropPercent: "",
-      dcaPriceStepMultiplier: "",
-      dcaMoneyMultiplier: "",
+      buyRules: getTradingConditions(),
+      dcaRules: getTradingConditions(),
+      dcaMode: "auto",
+      dcaBaseDropPercent: "5",
+      dcaPriceStepMultiplier: "1",
+      dcaMoneyMultiplier: "1",
       isDemo: isDemo,
       autoRestart: false,
       maxRestartCycles: 1,
