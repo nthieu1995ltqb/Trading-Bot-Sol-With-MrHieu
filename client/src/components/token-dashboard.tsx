@@ -234,6 +234,10 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
               <span data-testid="text-price-change-h1">{formatPercent(tokenData.priceChange?.h1)}</span>
             </div>
             <div className="flex justify-between">
+              <span className="text-gray-400">6 giờ:</span>
+              <span data-testid="text-price-change-h6">{formatPercent(tokenData.priceChange?.h6)}</span>
+            </div>
+            <div className="flex justify-between">
               <span className="text-gray-400">24 giờ:</span>
               <span data-testid="text-price-change-h24">{formatPercent(tokenData.priceChange?.h24)}</span>
             </div>
@@ -260,6 +264,10 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
             <div className="flex justify-between">
               <span className="text-gray-400">1 giờ:</span>
               <span className="text-white" data-testid="text-volume-h1">${formatNumber(tokenData.volume?.h1)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-400">6 giờ:</span>
+              <span className="text-white" data-testid="text-volume-h6">${formatNumber(tokenData.volume?.h6)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-400">24 giờ:</span>
@@ -323,6 +331,14 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
                 <span className="text-green-400">{tokenData.txns?.h1?.buys || 0}</span>
                 {' / '}
                 <span className="text-red-400">{tokenData.txns?.h1?.sells || 0}</span>
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-400">6 giờ:</span>
+              <span className="text-white" data-testid="text-txns-h6">
+                <span className="text-green-400">{tokenData.txns?.h6?.buys || 0}</span>
+                {' / '}
+                <span className="text-red-400">{tokenData.txns?.h6?.sells || 0}</span>
               </span>
             </div>
             <div className="flex justify-between">
