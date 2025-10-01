@@ -4,6 +4,10 @@
 
 This project is a Solana trading bot application designed to monitor token pairs on decentralized exchanges (DEX) and execute automated trades based on user-defined rules. It supports both demo and live trading modes, enabling strategy testing with virtual funds before real capital deployment. The bot integrates with the DexScreener API for real-time token data, evaluates custom trading rules (buy conditions, DCA, take profit, stop loss), and can automate trade execution. The application features a Vietnamese language interface and focuses on Solana blockchain tokens, with potential for expansion to other chains. Its purpose is to provide an efficient and automated trading solution for Solana-based assets, with a focus on a single-page layout featuring a real-time token information dashboard and auto DCA-only mode.
 
+## Recent Changes
+
+**October 1, 2025:** Fixed critical lastCheckedPrice update logic - now updates once per cycle at end of processBotCycle, ensuring accurate 5-second price tracking and correct % change calculations. Added guard to preserve null lastCheckedPrice during bot restart to properly skip first cycle entry check. Entry conditions monitor now only displays % change when bot is WAITING_FOR_ENTRY.
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
