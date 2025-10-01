@@ -235,7 +235,11 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                             <Fragment key={cycle.cycleNumber}>
                               <tr 
                                 key={cycle.cycleNumber} 
-                                className="border-b border-border hover:bg-secondary/50"
+                                className={`border-b border-border transition-colors ${
+                                  expandedCycles.has(cycle.cycleNumber) 
+                                    ? 'bg-secondary/70 hover:bg-secondary/80' 
+                                    : 'hover:bg-secondary/50'
+                                }`}
                                 data-testid={`cycle-row-${cycle.cycleNumber}`}
                               >
                                 <td className="py-3 px-2 font-medium">#{cycle.cycleNumber}</td>
