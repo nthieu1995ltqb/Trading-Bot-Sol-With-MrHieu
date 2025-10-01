@@ -8,6 +8,7 @@ import { BotStatus } from '@/components/bot-status';
 import { BotTradeHistory } from '@/components/bot-trade-history';
 import { BotDetailModal } from '@/components/bot-detail-modal';
 import { WalletConnector } from '@/components/wallet-connector';
+import { EntryConditionsMonitor } from '@/components/entry-conditions-monitor';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -175,6 +176,13 @@ export default function TradeStudio() {
             tokenSymbol={tokenData?.baseToken.symbol}
           />
 
+          {/* Entry Conditions Monitor (shown when bot is being monitored) */}
+          {selectedBot && tokenData && (
+            <div className="mt-4">
+              <EntryConditionsMonitor bot={selectedBot} tokenData={tokenData} />
+            </div>
+          )}
+
           {/* Bottom: Bot Status and Trade History */}
           <div className="mt-4">
             <Tabs defaultValue="status" className="w-full">
@@ -204,6 +212,10 @@ export default function TradeStudio() {
                         onBotClick={() => {
                           setSelectedBotId(bot.id);
                           setModalBotId(bot.id);
+                        }}
+                        onMonitorClick={() => {
+                          setSearchPairId(bot.pairId);
+                          setSelectedBotId(bot.id);
                         }}
                       />
                     ))}

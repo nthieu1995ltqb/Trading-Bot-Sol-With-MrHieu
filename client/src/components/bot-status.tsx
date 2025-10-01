@@ -1,13 +1,16 @@
 import { TradingBot, TradeEvent } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
+import { Eye } from "lucide-react";
 
 interface BotStatusProps {
   bot: TradingBot;
   onBotClick?: () => void;
+  onMonitorClick?: () => void;
 }
 
-export function BotStatus({ bot, onBotClick }: BotStatusProps) {
+export function BotStatus({ bot, onBotClick, onMonitorClick }: BotStatusProps) {
   const { data: trades = [] } = useQuery<TradeEvent[]>({
     queryKey: ['/api/bots', bot.id, 'trades'],
     refetchInterval: 10000,
@@ -130,6 +133,22 @@ export function BotStatus({ bot, onBotClick }: BotStatusProps) {
           </span>
         </div>
       </div>
+      
+      {onMonitorClick && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full mt-3"
+          onClick={(e) => {
+            e.stopPropagation();
+            onMonitorClick();
+          }}
+          data-testid={`button-monitor-${bot.id}`}
+        >
+          <Eye className="w-3 h-3 mr-1" />
+          Theo dõi
+        </Button>
+      )}
     </div>
   );
 }
