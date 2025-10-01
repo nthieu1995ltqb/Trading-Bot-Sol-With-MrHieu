@@ -4,6 +4,8 @@
 
 This project is a Solana trading bot application designed to monitor token pairs on decentralized exchanges (DEX) and execute automated trades based on user-defined rules. It supports both demo and live trading modes, enabling strategy testing with virtual funds before real capital deployment. The bot integrates with the DexScreener API for real-time token data, evaluates custom trading rules (buy conditions, DCA, take profit, stop loss), and can automate trade execution. The application features a Vietnamese language interface and focuses on Solana blockchain tokens, with potential for expansion to other chains. Its purpose is to provide an efficient and automated trading solution for Solana-based assets.
 
+**Trade Studio Redesign (October 2025):** The application has been completely redesigned with a single-page TradingView-style layout featuring integrated candlestick charts, auto DCA-only mode (manual mode removed), and timeframe selection (5s/1m/5m). The new Trade Studio interface is now the default landing page, replacing the previous multi-step wizard.
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
@@ -14,7 +16,7 @@ Preferred communication style: Simple, everyday language.
 The frontend is built with React, TypeScript, and Vite, utilizing Wouter for routing and TanStack Query for state management. Shadcn/ui and Tailwind CSS are used for UI components and styling, with a default dark theme. The architecture emphasizes reusable components, custom hooks for logic, and path aliases for clean imports.
 
 ### Backend Architecture
-The backend is an Express.js server with TypeScript, providing a REST API and a WebSocket server for real-time communication. Drizzle ORM is used for PostgreSQL database operations, with an in-memory fallback for development. The API supports CRUD operations for bots, users, wallets, and trade history. The trading engine, managed by `TradingBotService`, operates on a polling basis (every 5 seconds) and employs a state machine for bot lifecycle management. It features a two-tier condition system for trade entry (price drop trigger followed by volume/transaction rules) and a rule evaluation engine. Demo mode simulates trades without blockchain interaction.
+The backend is an Express.js server with TypeScript, providing a REST API and a WebSocket server for real-time communication. Drizzle ORM is used for PostgreSQL database operations, with an in-memory fallback for development. The API supports CRUD operations for bots, users, wallets, and trade history. The trading engine, managed by `TradingBotService`, operates with dynamic polling intervals based on timeframe (5s→5000ms, 1m→60000ms, 5m→300000ms) and employs a state machine for bot lifecycle management. It features auto DCA-only mode with cumulative multipliers for progressive entry conditions. Demo mode simulates trades without blockchain interaction. The DexScreener service includes development-mode mock data fallback for testing resilience.
 
 ### Data Storage
 The project uses PostgreSQL, managed by Drizzle ORM, for persistent data storage. The schema includes tables for `users`, `trading_bots` (with `isCompleted` flag and JSONB for rules), `trade_history` (detailed audit log), `demo_wallets`, `demo_wallet_balances` (for custom token balances), and `bot_completion_history` (for completed bot performance). This design prioritizes type safety, precise financial calculations, and efficient querying with appropriate indexing and CASCADE deletes.
@@ -63,9 +65,10 @@ Comprehensive real-time bot analytics modal accessible from both dashboard and s
 
 ## External Dependencies
 
-- **DexScreener API:** Used for fetching real-time token pair data (price, volume, transactions, liquidity).
+- **DexScreener API:** Used for fetching real-time token pair data (price, volume, transactions, liquidity). Development mode includes mock data fallback.
 - **Solana Web3.js:** Library for interacting with the Solana blockchain, particularly for PublicKey handling.
 - **Phantom Wallet:** Browser extension wallet for Solana, integrated via a custom hook for connection, signing, and transaction execution.
 - **Neon Database:** Serverless PostgreSQL-compatible database for production data persistence.
 - **Jupiter Aggregator API (v6):** Utilized for token swap aggregation on Solana, providing best swap routes and transaction generation.
 - **WebSocket (ws library):** Employed for real-time bidirectional communication between the server and clients, broadcasting token updates and bot status changes.
+- **TradingView Lightweight Charts (v5):** High-performance candlestick charting library for visualizing price data with timeframe support (5s/1m/5m).
