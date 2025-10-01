@@ -18,7 +18,7 @@ export const tradingBots = pgTable("trading_bots", {
   tokenSymbol: text("token_symbol"),
   tokenName: text("token_name"),
   isDemo: boolean("is_demo").default(true),
-  status: text("status").notNull().default("WAITING_FOR_ENTRY"), // WAITING_FOR_ENTRY, ENTERED, DCA_1, DCA_2, DCA_3, CLOSED
+  status: text("status").notNull().default("WAITING_FOR_ENTRY"), // WAITING_FOR_ENTRY, ENTERED, CLOSED
   initialInvestment: decimal("initial_investment", { precision: 18, scale: 8 }).notNull(),
   dcaAmount: decimal("dca_amount", { precision: 18, scale: 8 }).notNull(),
   maxDcaCount: integer("max_dca_count").default(3),

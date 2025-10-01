@@ -4,6 +4,7 @@ import { TradingBot, TradingRule, DexScreenerTokenData } from "@shared/schema";
 
 export class TradingBotService {
   private pollingIntervals = new Map<string, NodeJS.Timeout>();
+  private botProcessingLocks = new Map<string, boolean>();
 
   async startBot(botId: string): Promise<boolean> {
     const bot = await storage.getBot(botId);
@@ -60,6 +61,15 @@ export class TradingBotService {
   }
 
   async processBotCycle(bot: TradingBot): Promise<void> {
+    // Check if bot is already being processed (prevent race condition)
+    if (this.botProcessingLocks.get(bot.id)) {
+      console.log(`Bot ${bot.id} cycle already in progress, skipping...`);
+      return;
+    }
+    
+    // Acquire lock
+    this.botProcessingLocks.set(bot.id, true);
+    
     try {
       // Refetch latest bot state from database to avoid stale data
       const latestBot = await storage.getBot(bot.id);
@@ -67,6 +77,13 @@ export class TradingBotService {
         console.log(`Bot ${bot.id} is no longer active, stopping cycle`);
         this.stopBot(bot.id);
         return;
+      }
+
+      // Normalize legacy DCA status to ENTERED
+      if (latestBot.status.startsWith("DCA_")) {
+        console.log(`Bot ${latestBot.id} normalizing legacy status ${latestBot.status} to ENTERED`);
+        await storage.updateBot(latestBot.id, { status: "ENTERED" });
+        latestBot.status = "ENTERED";
       }
 
       // Get current token data
@@ -84,15 +101,15 @@ export class TradingBotService {
           break;
           
         case "ENTERED":
-        case "DCA_1":
-        case "DCA_2":
-        case "DCA_3":
           await this.checkDcaConditions(latestBot, tokenData);
           await this.checkExitConditions(latestBot, tokenData);
           break;
       }
     } catch (error) {
       console.error(`Error processing bot cycle for ${bot.id}:`, error);
+    } finally {
+      // Always release lock
+      this.botProcessingLocks.delete(bot.id);
     }
   }
 
@@ -100,6 +117,13 @@ export class TradingBotService {
     const currentPrice = parseFloat(tokenData.priceUsd);
     const lastPrice = bot.lastCheckedPrice ? parseFloat(bot.lastCheckedPrice) : null;
     const minDropPercent = bot.minPriceDropPercent ? parseFloat(bot.minPriceDropPercent) : 0;
+    
+    // Validate minDropPercent parameter
+    if (!Number.isFinite(minDropPercent)) {
+      console.log(`Bot ${bot.id} minPriceDropPercent is invalid, skipping entry check`);
+      await storage.updateBot(bot.id, { lastCheckedPrice: currentPrice.toString() });
+      return;
+    }
     
     // Always update lastCheckedPrice for next cycle
     await storage.updateBot(bot.id, { lastCheckedPrice: currentPrice.toString() });
@@ -137,7 +161,7 @@ export class TradingBotService {
   }
 
   private async checkDcaConditions(bot: TradingBot, tokenData: DexScreenerTokenData): Promise<void> {
-    const currentDcaCount = this.getCurrentDcaCount(bot.status);
+    const currentDcaCount = await this.getCurrentDcaCount(bot.id, bot.currentCycle ?? 1);
     const maxDca = bot.maxDcaCount || 3;
     
     if (currentDcaCount >= maxDca) {
@@ -149,56 +173,46 @@ export class TradingBotService {
   }
 
   private async checkAutoDcaConditions(bot: TradingBot, tokenData: DexScreenerTokenData, currentDcaCount: number): Promise<void> {
-    // Get auto DCA parameters
+    // Get auto DCA parameters with robust validation
     const baseDropPercent = parseFloat(bot.dcaBaseDropPercent || "0");
     const priceStepMultiplier = parseFloat(bot.dcaPriceStepMultiplier || "1");
     const moneyMultiplier = parseFloat(bot.dcaMoneyMultiplier || "1");
     
+    // Validate all parameters are finite numbers
+    if (!Number.isFinite(baseDropPercent) || !Number.isFinite(priceStepMultiplier) || !Number.isFinite(moneyMultiplier)) {
+      console.log(`Bot ${bot.id} auto DCA parameters are not valid numbers, skipping`);
+      return;
+    }
+    
     if (baseDropPercent === 0 || priceStepMultiplier === 0 || moneyMultiplier === 0) {
-      console.log(`Bot ${bot.id} auto DCA missing parameters, skipping`);
+      console.log(`Bot ${bot.id} auto DCA parameters cannot be zero, skipping`);
+      return;
+    }
+    
+    const currentPrice = parseFloat(tokenData.priceUsd);
+    const lastObservedPrice = bot.lastCheckedPrice ? parseFloat(bot.lastCheckedPrice) : null;
+    
+    // Get current average price (recalculated after each DCA)
+    const avgPrice = await this.calculateAveragePrice(bot.id, bot.currentCycle ?? 1);
+    
+    if (avgPrice === 0) {
+      console.log(`Bot ${bot.id} no average price found for DCA calculation`);
       return;
     }
     
     // Calculate CUMULATIVE required drop for this DCA level
-    // This ensures each DCA requires progressively more total drop from initial BUY price
-    // DCA 1: baseDropPercent × (M^0) = baseDropPercent
-    // DCA 2: baseDropPercent × (M^0 + M^1) 
-    // DCA 3: baseDropPercent × (M^0 + M^1 + M^2)
-    // This works correctly for M < 1, M = 1, and M > 1
     let cumulativeMultiplier = 0;
     for (let i = 0; i <= currentDcaCount; i++) {
       cumulativeMultiplier += Math.pow(priceStepMultiplier, i);
     }
-    const requiredDrop = baseDropPercent * cumulativeMultiplier;
+    const requiredDropPercent = baseDropPercent * cumulativeMultiplier;
     
-    // Get INITIAL BUY price from current cycle (not last DCA)
-    const trades = await storage.getTradeHistory(bot.id);
-    const currentCycle = bot.currentCycle ?? 1;
-    const currentCycleTrades = trades.filter(t => t.cycleNumber === currentCycle);
-    const buyTrades = currentCycleTrades.filter(t => 
-      (t.eventType === "BUY" || t.eventType === "DCA") && t.priceUsd
-    );
+    // Calculate threshold price from current average price
+    const threshold = avgPrice * (1 - requiredDropPercent / 100);
     
-    if (buyTrades.length === 0) {
-      console.log(`Bot ${bot.id} no buy trades found for auto DCA calculation`);
-      return;
-    }
-    
-    // Get the INITIAL BUY price (first BUY event in current cycle)
-    const initialBuyTrade = buyTrades.find(t => t.eventType === "BUY");
-    if (!initialBuyTrade) {
-      console.log(`Bot ${bot.id} no initial BUY trade found for auto DCA calculation`);
-      return;
-    }
-    
-    const initialBuyPrice = parseFloat(initialBuyTrade.priceUsd!);
-    const currentPrice = parseFloat(tokenData.priceUsd);
-    
-    // Calculate actual drop from INITIAL BUY price
-    const actualDropPercent = ((initialBuyPrice - currentPrice) / initialBuyPrice) * 100;
-    
-    // Check if price dropped enough for this DCA level
-    if (actualDropPercent >= requiredDrop) {
+    // Edge-triggered DCA: only trigger on first downward cross
+    // lastObservedPrice >= threshold && currentPrice < threshold
+    if (lastObservedPrice !== null && lastObservedPrice >= threshold && currentPrice < threshold) {
       // Calculate order amount for this DCA level
       const baseAmount = parseFloat(bot.dcaAmount);
       let orderAmount = baseAmount;
@@ -206,13 +220,14 @@ export class TradingBotService {
         orderAmount = orderAmount * moneyMultiplier;
       }
       
-      console.log(`Bot ${bot.id} auto DCA ${currentDcaCount + 1} triggered: price dropped ${actualDropPercent.toFixed(2)}% (required: ${requiredDrop.toFixed(2)}%), order amount: $${orderAmount.toFixed(2)}`);
+      console.log(`Bot ${bot.id} auto DCA ${currentDcaCount + 1} triggered: price crossed below $${threshold.toFixed(8)} (avg: $${avgPrice.toFixed(8)}, drop: ${requiredDropPercent.toFixed(2)}%), order: $${orderAmount.toFixed(2)}`);
       
       // Execute DCA with calculated amount
       await this.executeBuy(bot, tokenData, "DCA", orderAmount.toString());
-      const newStatus = `DCA_${currentDcaCount + 1}` as any;
-      await storage.updateBot(bot.id, { status: newStatus });
     }
+    
+    // Always update lastCheckedPrice for next tick
+    await storage.updateBot(bot.id, { lastCheckedPrice: currentPrice.toString() });
   }
 
   private async checkExitConditions(bot: TradingBot, tokenData: DexScreenerTokenData): Promise<void> {
@@ -221,21 +236,33 @@ export class TradingBotService {
     
     if (avgPrice === 0) return;
     
+    // Validate TP/SL parameters
+    const takeProfitPercent = parseFloat(bot.takeProfitPercent);
+    const stopLossPercent = parseFloat(bot.stopLossPercent);
+    
+    if (!Number.isFinite(takeProfitPercent) || !Number.isFinite(stopLossPercent)) {
+      console.log(`Bot ${bot.id} TP/SL parameters are invalid, skipping exit checks`);
+      return;
+    }
+    
     const profitPercent = ((currentPrice - avgPrice) / avgPrice) * 100;
     
     // Check take profit
-    if (profitPercent >= parseFloat(bot.takeProfitPercent)) {
+    if (profitPercent >= takeProfitPercent) {
       await this.executeSell(bot, tokenData, "SELL");
       await this.handleBotExitOrRestart(bot, tokenData, profitPercent, "take profit");
       return;
     }
     
     // Check stop loss
-    if (profitPercent <= -parseFloat(bot.stopLossPercent)) {
+    if (profitPercent <= -stopLossPercent) {
       await this.executeSell(bot, tokenData, "SELL");
       await this.handleBotExitOrRestart(bot, tokenData, profitPercent, "stop loss");
       return;
     }
+    
+    // Update lastCheckedPrice for next tick (if not already updated by DCA check)
+    await storage.updateBot(bot.id, { lastCheckedPrice: currentPrice.toString() });
   }
 
   private async handleBotExitOrRestart(bot: TradingBot, tokenData: DexScreenerTokenData, profitPercent: number, reason: string): Promise<void> {
@@ -276,9 +303,11 @@ export class TradingBotService {
     const nextCycle = currentCycle + 1;
     
     // Reset bot to WAITING_FOR_ENTRY state for next cycle
+    // Reset lastCheckedPrice to null so entry condition 1 can work correctly
     await storage.updateBot(bot.id, {
       status: "WAITING_FOR_ENTRY",
       currentCycle: nextCycle,
+      lastCheckedPrice: null,
       isActive: true,
       isCompleted: false
     });
@@ -493,11 +522,12 @@ export class TradingBotService {
     }
   }
 
-  private getCurrentDcaCount(status: string): number {
-    if (status === "DCA_1") return 1;
-    if (status === "DCA_2") return 2;
-    if (status === "DCA_3") return 3;
-    return 0;
+  private async getCurrentDcaCount(botId: string, currentCycle: number): Promise<number> {
+    const trades = await storage.getTradeHistory(botId);
+    const dcaTrades = trades.filter(t => 
+      t.cycleNumber === currentCycle && t.eventType === "DCA"
+    );
+    return dcaTrades.length;
   }
 
   private async calculateAveragePrice(botId: string, currentCycle?: number): Promise<number> {
