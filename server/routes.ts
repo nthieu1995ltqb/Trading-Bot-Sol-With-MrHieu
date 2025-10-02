@@ -302,6 +302,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bot completion history - must be BEFORE /api/bots/:id to avoid matching "completion-history" as an id
+  app.get('/api/bots/completion-history', async (req, res) => {
+    try {
+      const userId = await getDemoUserId();
+      const history = await storage.getBotCompletionHistory(userId);
+      res.json(history);
+    } catch (error) {
+      console.error('Error fetching bot completion history:', error);
+      res.status(500).json({ error: 'Failed to fetch bot completion history' });
+    }
+  });
+
   app.get('/api/bots/:id', async (req, res) => {
     try {
       const { id } = req.params;
@@ -724,18 +736,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error creating/updating demo wallet balance:', error);
       res.status(400).json({ error: 'Failed to create/update demo wallet balance' });
-    }
-  });
-
-  // Bot completion history
-  app.get('/api/bots/completion-history', async (req, res) => {
-    try {
-      const userId = await getDemoUserId();
-      const history = await storage.getBotCompletionHistory(userId);
-      res.json(history);
-    } catch (error) {
-      console.error('Error fetching bot completion history:', error);
-      res.status(500).json({ error: 'Failed to fetch bot completion history' });
     }
   });
 
