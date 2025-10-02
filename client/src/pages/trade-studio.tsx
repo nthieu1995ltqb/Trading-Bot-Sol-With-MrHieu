@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { TokenDashboard } from '@/components/token-dashboard';
 import { BotStatus } from '@/components/bot-status';
 import { BotListTable, type BotWithPnl } from '@/components/bot-list-table';
-import { BotTradeHistory } from '@/components/bot-trade-history';
 import { BotDetailModal } from '@/components/bot-detail-modal';
 import { WalletConnector } from '@/components/wallet-connector';
 import { EntryConditionsMonitor } from '@/components/entry-conditions-monitor';
@@ -24,7 +23,7 @@ import { apiRequest, queryClient } from '@/lib/queryClient';
 import { DexScreenerTokenData, TradingBot, insertBotSchema } from '@shared/schema';
 
 const botFormSchema = insertBotSchema.extend({
-  name: z.string().min(1, "Tên bot không được để trống"),
+  name: z.string().default("Trading Bot"),
   initialInvestment: z.string().min(1, "Vốn ban đầu không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Phải lớn hơn 0"),
   dcaAmount: z.string().min(1, "Số tiền DCA không được để trống").refine((val) => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Phải lớn hơn 0"),
   maxDcaCount: z.coerce.number().int("Phải là số nguyên").min(1, "Phải lớn hơn 0").max(10, "Tối đa 10 lần"),
@@ -58,13 +57,10 @@ export default function TradeStudio() {
     refetchInterval: 5000,
   });
 
-  // Derive selected bot from selectedBotId
-  const selectedBot = selectedBotId ? bots.find(b => b.id === selectedBotId) || null : null;
-
   const form = useForm<BotFormValues>({
     resolver: zodResolver(botFormSchema),
     defaultValues: {
-      name: '',
+      name: 'Trading Bot',
       chainId: 'solana',
       pairId: '',
       tokenSymbol: '',
@@ -88,12 +84,16 @@ export default function TradeStudio() {
     },
   });
 
-  // Auto-populate bot name from token label
+  // Auto-populate bot name from token symbol with fallback
   useEffect(() => {
-    if (tokenData && !form.getValues('name')) {
-      form.setValue('name', tokenData.baseToken.name || tokenData.baseToken.symbol);
+    if (tokenData && tokenData.baseToken && tokenData.baseToken.symbol) {
+      form.setValue('name', tokenData.baseToken.symbol);
+    } else if (searchPairId && searchPairId.length > 10) {
+      form.setValue('name', `Bot-${searchPairId.slice(0, 8)}`);
+    } else if (!form.getValues('name') || form.getValues('name') === '') {
+      form.setValue('name', 'Trading Bot');
     }
-  }, [tokenData, form]);
+  }, [tokenData, searchPairId, form]);
 
   // Sync isDemo state with form
   useEffect(() => {
@@ -120,6 +120,13 @@ export default function TradeStudio() {
       setSelectedBotId(bot.id);
       setModalBotId(bot.id);
       form.reset();
+      
+      // Re-apply auto-naming after reset
+      if (tokenData && tokenData.baseToken && tokenData.baseToken.symbol) {
+        form.setValue('name', tokenData.baseToken.symbol);
+      } else if (searchPairId && searchPairId.length > 10) {
+        form.setValue('name', `Bot-${searchPairId.slice(0, 8)}`);
+      }
     },
     onError: () => {
       toast({ title: 'Lỗi khi tạo bot', variant: 'destructive' });
@@ -194,9 +201,6 @@ export default function TradeStudio() {
                 <TabsTrigger value="status" data-testid="tab-status">
                   Trạng thái Bot ({bots.filter(b => b.isActive).length})
                 </TabsTrigger>
-                <TabsTrigger value="trade-history" data-testid="tab-trade-history">
-                  Lịch sử giao dịch
-                </TabsTrigger>
                 <TabsTrigger value="bot-history" data-testid="tab-bot-history">
                   Lịch sử Bot
                 </TabsTrigger>
@@ -217,21 +221,6 @@ export default function TradeStudio() {
                     }
                   }}
                 />
-              </TabsContent>
-              
-              <TabsContent value="trade-history" className="mt-4">
-                {selectedBot ? (
-                  <BotTradeHistory 
-                    botId={selectedBot.id} 
-                    botName={selectedBot.name}
-                  />
-                ) : (
-                  <Card className="bg-gray-900/50 border-gray-800 p-4">
-                    <div className="text-sm text-gray-400 text-center py-8">
-                      Chọn một bot từ tab "Trạng thái Bot" để xem lịch sử giao dịch
-                    </div>
-                  </Card>
-                )}
               </TabsContent>
               
               <TabsContent value="bot-history" className="mt-4">
@@ -267,20 +256,6 @@ export default function TradeStudio() {
                     </div>
                   )}
                 </div>
-
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-gray-300">Tên Bot *</FormLabel>
-                      <FormControl>
-                        <Input {...field} placeholder="Ví dụ: TRUMP/SOL Bot" className="bg-gray-900 border-gray-700 placeholder:text-xs placeholder:text-gray-600" data-testid="input-bot-name" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
 
                 <FormField
                   control={form.control}
