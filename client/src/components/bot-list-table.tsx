@@ -3,7 +3,7 @@ import { TradingBot } from '@shared/schema';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { Eye, BarChart3, StopCircle, DollarSign, TrendingUp, Repeat, Coins } from 'lucide-react';
+import { DollarSign, TrendingUp, Repeat, Coins } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useMutation } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
@@ -114,8 +114,9 @@ export function BotListTable({ bots, onBotClick, onMonitorClick }: BotListTableP
         {sortedBots.map((bot) => (
           <Card 
             key={bot.id}
-            className="bg-gray-900/50 border-gray-800 hover:bg-gray-900/70 transition-all p-3"
+            className="bg-gray-900/50 border-gray-800 hover:bg-gray-900/70 transition-all p-3 cursor-pointer"
             data-testid={`row-bot-${bot.id}`}
+            onClick={() => onBotClick(bot.id)}
           >
             {/* Row 1: Avatar + Name + Status + Actions */}
             <div className="flex items-center justify-between mb-2">
@@ -139,38 +140,19 @@ export function BotListTable({ bots, onBotClick, onMonitorClick }: BotListTableP
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => stopBotMutation.mutate(bot.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      stopBotMutation.mutate(bot.id);
+                    }}
                     disabled={stopBotMutation.isPending}
-                    className="h-7 px-2 bg-red-500/10 border-red-500/30 hover:bg-red-500/20 text-red-400"
+                    className="h-7 px-3 bg-red-500/10 border-red-500/30 hover:bg-red-500/20 text-red-400 text-xs"
                     data-testid={`button-stop-${bot.id}`}
                     title="Dừng bot"
                     aria-label="Dừng bot"
                   >
-                    <StopCircle className="h-3.5 w-3.5" />
+                    Dừng
                   </Button>
                 )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onMonitorClick(bot.id)}
-                  className="h-7 px-2 bg-blue-500/10 border-blue-500/30 hover:bg-blue-500/20 text-blue-400"
-                  data-testid={`button-monitor-${bot.id}`}
-                  title="Theo dõi"
-                  aria-label="Theo dõi"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onBotClick(bot.id)}
-                  className="h-7 px-2 bg-purple-500/10 border-purple-500/30 hover:bg-purple-500/20 text-purple-400"
-                  data-testid={`button-details-${bot.id}`}
-                  title="Chi tiết"
-                  aria-label="Xem chi tiết"
-                >
-                  <BarChart3 className="h-3.5 w-3.5" />
-                </Button>
               </div>
             </div>
 
