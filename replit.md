@@ -6,7 +6,7 @@ This project is a Solana trading bot application designed to monitor token pairs
 
 ## Recent Changes
 
-**October 2, 2025:** Implemented comprehensive bot history tracking system with manual stop and automatic cycle completion tracking. Fixed critical route ordering bug by moving `/api/bots/completion-history` before parameterized routes to prevent 404 errors. Added "Dừng Bot" button to active bot list for manual stop functionality. Created dedicated "Lịch sử Bot" tab displaying completed bots with completion reason (manual stop vs cycle completed), investment amounts, PNL, and cycle counts. All changes verified via E2E testing (17 steps passed).
+**October 2, 2025:** Implemented comprehensive bot history tracking system with manual stop and automatic cycle completion tracking. Fixed critical route ordering bug by moving `/api/bots/completion-history` before parameterized routes to prevent 404 errors. Added "Dừng Bot" button to active bot list for manual stop functionality. Created dedicated "Lịch sử Bot" tab displaying completed bots with completion reason (manual stop vs cycle completed), investment amounts, PNL, and cycle counts. Added "Chi tiết" button in bot history that opens the same detailed modal as in active bot list, showing full statistics, cycle history with DCA details, and pagination. All changes verified via E2E testing (17 steps passed).
 
 **October 1, 2025:** Fixed critical lastCheckedPrice update logic - now updates once per cycle at end of processBotCycle, ensuring accurate 5-second price tracking and correct % change calculations. Added guard to preserve null lastCheckedPrice during bot restart to properly skip first cycle entry check. Entry conditions monitor now only displays % change when bot is WAITING_FOR_ENTRY.
 
