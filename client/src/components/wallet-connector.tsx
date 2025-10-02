@@ -33,11 +33,9 @@ export function WalletConnector({ isDemo }: WalletConnectorProps) {
     enabled: isDemo,
   });
 
-  const addUsdtMutation = useMutation({
+  const setUsdtMutation = useMutation({
     mutationFn: async (amount: number) => {
-      const currentBalance = parseFloat(demoWallet?.usdtBalance || "0");
-      const newBalance = currentBalance + amount;
-      return await apiRequest('PUT', '/api/wallet/demo', { usdtBalance: newBalance.toString() });
+      return await apiRequest('PUT', '/api/wallet/demo', { usdtBalance: amount.toString() });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/wallet/demo'] });
@@ -45,19 +43,19 @@ export function WalletConnector({ isDemo }: WalletConnectorProps) {
       setUsdtAmount("");
       toast({
         title: "Thành công",
-        description: "Đã nạp USDT vào ví demo",
+        description: "Đã thiết lập số dư USDT",
       });
     },
     onError: (error: any) => {
       toast({
         title: "Lỗi",
-        description: error.message || "Không thể nạp USDT",
+        description: error.message || "Không thể thiết lập USDT",
         variant: "destructive",
       });
     },
   });
 
-  const handleAddUsdt = () => {
+  const handleSetUsdt = () => {
     if (!usdtAmount) {
       toast({
         title: "Lỗi",
@@ -68,16 +66,16 @@ export function WalletConnector({ isDemo }: WalletConnectorProps) {
     }
 
     const amount = parseFloat(usdtAmount);
-    if (isNaN(amount) || amount <= 0) {
+    if (isNaN(amount) || amount < 0) {
       toast({
         title: "Lỗi",
-        description: "Số tiền phải lớn hơn 0",
+        description: "Số tiền không hợp lệ",
         variant: "destructive",
       });
       return;
     }
 
-    addUsdtMutation.mutate(amount);
+    setUsdtMutation.mutate(amount);
   };
 
   const handleConnect = async () => {
@@ -126,28 +124,29 @@ export function WalletConnector({ isDemo }: WalletConnectorProps) {
               data-testid="button-add-usdt"
             >
               <Plus className="h-4 w-4 mr-1" />
-              Nạp USDT
+              Thiết lập USDT
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Nạp USDT vào Ví Demo</DialogTitle>
+              <DialogTitle>Thiết lập số dư ví Demo</DialogTitle>
               <DialogDescription>
-                Nhập số tiền USDT bạn muốn nạp vào ví demo
+                Nhập số dư USDT bạn muốn thiết lập cho ví demo
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label htmlFor="usdt-amount">Số tiền USDT *</Label>
+                <Label htmlFor="usdt-amount">Số dư USDT mới *</Label>
                 <Input
                   id="usdt-amount"
                   type="number"
-                  placeholder="VD: 1000"
+                  placeholder="Số dư USDT"
                   value={usdtAmount}
                   onChange={(e) => setUsdtAmount(e.target.value)}
                   data-testid="input-usdt-amount"
                   min="0"
                   step="0.01"
+                  className="h-9"
                 />
                 <p className="text-xs text-muted-foreground">
                   Số dư hiện tại: ${demoWallet && demoWallet.usdtBalance ? formatBalance(demoWallet.usdtBalance) : "10,000"}
@@ -163,11 +162,11 @@ export function WalletConnector({ isDemo }: WalletConnectorProps) {
                 Hủy
               </Button>
               <Button
-                onClick={handleAddUsdt}
-                disabled={addUsdtMutation.isPending}
+                onClick={handleSetUsdt}
+                disabled={setUsdtMutation.isPending}
                 data-testid="button-confirm-add-usdt"
               >
-                {addUsdtMutation.isPending ? "Đang nạp..." : "Nạp USDT"}
+                {setUsdtMutation.isPending ? "Đang thiết lập..." : "Thiết lập"}
               </Button>
             </div>
           </DialogContent>

@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { BotCreator } from "@/components/bot-creator";
 import { BotStatus } from "@/components/bot-status";
-import { BotTradeHistory } from "@/components/bot-trade-history";
-import { BotCompletionHistory } from "@/components/bot-completion-history";
 import { WalletConnector } from "@/components/wallet-connector";
 import { SwapModal } from "@/components/swap-modal";
 import { BotDetailModal } from "@/components/bot-detail-modal";
@@ -27,7 +25,7 @@ import {
 export default function Dashboard() {
   const [isDemo, setIsDemo] = useState(true);
   const [showSwapModal, setShowSwapModal] = useState(false);
-  const [activeView, setActiveView] = useState<"create" | "dashboard" | "history">("create");
+  const [activeView, setActiveView] = useState<"create" | "dashboard">("create");
   const [botToComplete, setBotToComplete] = useState<string | null>(null);
   const [selectedBotId, setSelectedBotId] = useState<string | null>(null);
   const [modalBotId, setModalBotId] = useState<string | null>(null);
@@ -155,15 +153,6 @@ export default function Dashboard() {
               >
                 <i className="fas fa-chart-line mr-3"></i>
                 Dashboard
-              </Button>
-              <Button
-                variant={activeView === "history" ? "default" : "ghost"}
-                className="w-full justify-start text-muted-foreground hover:bg-secondary hover:text-foreground"
-                onClick={() => setActiveView("history")}
-                data-testid="nav-history"
-              >
-                <i className="fas fa-history mr-3"></i>
-                Lịch sử giao dịch
               </Button>
             </nav>
           </div>
@@ -307,38 +296,6 @@ export default function Dashboard() {
                     ))}
                   </div>
                 )}
-              </div>
-            )}
-            {activeView === "history" && (
-              <div className="max-w-6xl mx-auto space-y-6">
-                <div className="mb-8">
-                  <h2 className="text-2xl font-bold text-foreground mb-2">Lịch sử giao dịch</h2>
-                  <p className="text-muted-foreground">Lịch sử các bot đã hoàn tất và giao dịch</p>
-                </div>
-
-                {/* Completion History */}
-                <BotCompletionHistory />
-
-                {/* Trade History */}
-                <Card>
-                  <CardContent className="pt-6">
-                    {completedBots.length === 0 ? (
-                      <div className="text-center py-8">
-                        <i className="fas fa-history text-4xl text-muted-foreground mb-4"></i>
-                        <h3 className="text-lg font-semibold mb-2">Chưa có bot nào hoàn tất</h3>
-                        <p className="text-muted-foreground">
-                          Bot đã hoàn tất sẽ hiển thị ở đây
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        {completedBots.map((bot) => (
-                          <BotTradeHistory key={bot.id} botId={bot.id} botName={bot.name} />
-                        ))}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
               </div>
             )}
           </div>

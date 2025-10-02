@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { TradingRulesSchema } from "@shared/schema";
 import { getTradingConditions } from "./trading-conditions-panel";
 
 const createBotSchema = z.object({
-  name: z.string().min(1, "Tên bot không được để trống"),
+  name: z.string().default("Trading Bot"),
   chainId: z.string().min(1, "Vui lòng chọn chain"),
   pairId: z.string().min(1, "Vui lòng nhập pair ID"),
   initialInvestment: z.string().min(1, "Vui lòng nhập số tiền đầu tư"),
@@ -123,6 +123,22 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
       maxRestartCycles: 1,
     },
   });
+
+  const chainId = form.watch("chainId");
+  const pairId = form.watch("pairId");
+
+  const { data: tokenData } = useQuery<any>({
+    queryKey: ["/api/token", chainId, pairId],
+    enabled: !!(chainId && pairId && pairId.length > 10),
+  });
+
+  useEffect(() => {
+    if (tokenData && tokenData.baseToken && tokenData.baseToken.symbol) {
+      form.setValue("name", tokenData.baseToken.symbol);
+    } else if (pairId && pairId.length > 10) {
+      form.setValue("name", `Bot-${pairId.slice(0, 8)}`);
+    }
+  }, [tokenData, pairId, form]);
 
   const createBotMutation = useMutation({
     mutationFn: async (data: CreateBotForm) => {
@@ -261,8 +277,8 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                                 <FormLabel>Pair ID</FormLabel>
                                 <FormControl>
                                   <Input 
-                                    placeholder="Nhập địa chỉ pair (VD: Gmsra1w2AY9BPFoFHtRsBf1QDQHbUV7ay4QgiFPrwCYW)"
-                                    className="font-mono text-sm"
+                                    placeholder="Địa chỉ pair trên DexScreener"
+                                    className="font-mono text-sm h-9"
                                     data-testid="input-pair-id"
                                     {...field}
                                   />
@@ -273,30 +289,12 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                           />
                         </div>
                       </div>
-
-                      <FormField
-                        control={form.control}
-                        name="name"
-                        render={({ field }) => (
-                          <FormItem className="mb-4">
-                            <FormLabel>Tên Bot</FormLabel>
-                            <FormControl>
-                              <Input 
-                                placeholder="Nhập tên cho bot của bạn"
-                                data-testid="input-bot-name"
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
                     </CardContent>
                   </Card>
 
                   <TokenInfo 
-                    chainId={form.watch("chainId")} 
-                    pairId={form.watch("pairId")} 
+                    chainId={chainId} 
+                    pairId={pairId} 
                   />
                 </>
               )}
@@ -324,7 +322,8 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                                 step="0.1"
                                 min="0"
                                 max="100"
-                                placeholder="Ví dụ: 5 (nghĩa là giá giảm 5%)"
+                                placeholder="Phần trăm giảm giá"
+                                className="h-9"
                                 data-testid="input-price-drop-trigger"
                                 {...field}
                               />
@@ -416,6 +415,8 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                                 type="number"
                                 min="1"
                                 max="10"
+                                placeholder="Số lần DCA"
+                                className="h-9"
                                 data-testid="input-max-dca-count"
                                 {...field}
                                 onChange={(e) => field.onChange(parseInt(e.target.value))}
@@ -440,6 +441,8 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                               <Input
                                 type="number"
                                 step="0.01"
+                                placeholder="Số tiền USDT"
+                                className="h-9"
                                 data-testid="input-dca-amount"
                                 {...field}
                               />
@@ -471,7 +474,8 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                                     step="0.1"
                                     min="0.5"
                                     max="90"
-                                    placeholder="Ví dụ: 5"
+                                    placeholder="Phần trăm giảm"
+                                    className="h-9"
                                     data-testid="input-dca-base-drop"
                                     {...field}
                                   />
@@ -496,7 +500,8 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                                     step="0.01"
                                     min="0.1"
                                     max="2"
-                                    placeholder="Ví dụ: 0.9"
+                                    placeholder="Hệ số bước"
+                                    className="h-9"
                                     data-testid="input-price-step-multiplier"
                                     {...field}
                                   />
@@ -521,7 +526,8 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                                     step="0.1"
                                     min="1"
                                     max="10"
-                                    placeholder="Ví dụ: 2"
+                                    placeholder="Hệ số nhân"
+                                    className="h-9"
                                     data-testid="input-money-multiplier"
                                     {...field}
                                   />
@@ -587,6 +593,8 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                                 step="0.1"
                                 min="1"
                                 max="1000"
+                                placeholder="Phần trăm lãi"
+                                className="h-9"
                                 data-testid="input-take-profit"
                                 value={field.value}
                                 onChange={(e) => field.onChange(e.target.value)}
@@ -611,6 +619,8 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                                 step="0.1"
                                 min="1"
                                 max="100"
+                                placeholder="Phần trăm lỗ"
+                                className="h-9"
                                 data-testid="input-stop-loss"
                                 value={field.value}
                                 onChange={(e) => field.onChange(e.target.value)}
@@ -646,6 +656,8 @@ export function BotCreator({ isDemo }: BotCreatorProps) {
                             <Input
                               type="number"
                               step="0.01"
+                              placeholder="Số tiền USDT"
+                              className="h-9"
                               data-testid="input-initial-investment"
                               {...field}
                             />
