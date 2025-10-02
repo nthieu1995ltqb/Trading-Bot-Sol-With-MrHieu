@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Info, Copy, Share2, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { DollarSign, TrendingUp, Repeat, Clock, Copy, Share2, ChevronLeft, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { BotDetailModal } from "./bot-detail-modal";
 import { format } from "date-fns";
@@ -23,25 +23,23 @@ export function BotHistory() {
     queryKey: ['/api/bots/completion-history'],
   });
 
-  // Sort and paginate data
   const { sortedHistory, totalPages } = useMemo(() => {
     if (!history) return { sortedHistory: [], totalPages: 0 };
     
-    // Sort
     let sorted = [...history];
     switch (sortBy) {
       case 'time_desc':
         sorted.sort((a, b) => {
           const dateA = a.completedAt ? new Date(a.completedAt).getTime() : 0;
           const dateB = b.completedAt ? new Date(b.completedAt).getTime() : 0;
-          return dateB - dateA; // Mới nhất trước
+          return dateB - dateA;
         });
         break;
       case 'time_asc':
         sorted.sort((a, b) => {
           const dateA = a.completedAt ? new Date(a.completedAt).getTime() : 0;
           const dateB = b.completedAt ? new Date(b.completedAt).getTime() : 0;
-          return dateA - dateB; // Cũ nhất trước
+          return dateA - dateB;
         });
         break;
       case 'pnl_desc':
@@ -58,27 +56,22 @@ export function BotHistory() {
         break;
     }
     
-    // Calculate pagination
     const total = Math.ceil(sorted.length / itemsPerPage);
-    
     return { sortedHistory: sorted, totalPages: total };
   }, [history, sortBy]);
 
-  // Clamp current page when data changes (prevent empty table if data shrinks)
   useEffect(() => {
     if (totalPages > 0 && currentPage > totalPages) {
       setCurrentPage(totalPages);
     }
   }, [totalPages, currentPage]);
 
-  // Get current page items
   const paginatedHistory = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
     return sortedHistory.slice(startIndex, endIndex);
   }, [sortedHistory, currentPage]);
 
-  // Reset to page 1 when sort changes
   const handleSortChange = (value: SortOption) => {
     setSortBy(value);
     setCurrentPage(1);
@@ -115,11 +108,11 @@ export function BotHistory() {
   const getCompletionReasonColor = (reason: string) => {
     switch (reason) {
       case 'manual_stop':
-        return 'bg-orange-500/10 text-orange-500 border-orange-500/20';
+        return 'bg-orange-500/20 text-orange-400 border-orange-500/30';
       case 'cycle_completed':
-        return 'bg-green-500/10 text-green-500 border-green-500/20';
+        return 'bg-green-500/20 text-green-400 border-green-500/30';
       default:
-        return 'bg-gray-500/10 text-gray-500 border-gray-500/20';
+        return 'bg-gray-500/20 text-gray-400 border-gray-500/30';
     }
   };
 
@@ -134,20 +127,18 @@ export function BotHistory() {
 
   if (isLoading) {
     return (
-      <Card className="p-6 bg-slate-950 border-slate-800">
-        <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-16 bg-slate-900 animate-pulse rounded-lg" />
-          ))}
-        </div>
-      </Card>
+      <div className="space-y-2">
+        {[1, 2, 3].map((i) => (
+          <Card key={i} className="h-20 bg-gray-900/50 border-gray-800 animate-pulse" />
+        ))}
+      </div>
     );
   }
 
   if (!history || history.length === 0) {
     return (
-      <Card className="p-8 bg-slate-950 border-slate-800">
-        <div className="text-center text-slate-500">
+      <Card className="p-8 bg-gray-900/50 border-gray-800">
+        <div className="text-center text-gray-500">
           <p className="text-lg">Chưa có lịch sử bot nào</p>
           <p className="text-sm mt-2">Các bot đã hoàn thành sẽ hiển thị tại đây</p>
         </div>
@@ -156,185 +147,192 @@ export function BotHistory() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Header with Sort Controls */}
       <div className="flex items-center justify-between px-1">
-        <h2 className="text-xl font-semibold text-slate-200">
-          Lịch sử Bot ({history.length})
-        </h2>
-        
-        <div className="flex items-center gap-2">
-          <ArrowUpDown className="w-4 h-4 text-slate-400" />
-          <Select value={sortBy} onValueChange={handleSortChange}>
-            <SelectTrigger 
-              className="w-[200px] bg-slate-900 border-slate-700 text-slate-300"
-              data-testid="select-sort"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="bg-slate-900 border-slate-700">
-              <SelectItem value="time_desc">Mới nhất trước</SelectItem>
-              <SelectItem value="time_asc">Cũ nhất trước</SelectItem>
-              <SelectItem value="pnl_desc">PNL cao nhất</SelectItem>
-              <SelectItem value="pnl_asc">PNL thấp nhất</SelectItem>
-              <SelectItem value="name_asc">Tên A → Z</SelectItem>
-              <SelectItem value="name_desc">Tên Z → A</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="text-sm text-gray-400">
+          <span className="text-white font-semibold">{history.length}</span> bot đã hoàn thành
         </div>
+        
+        <Select value={sortBy} onValueChange={handleSortChange}>
+          <SelectTrigger 
+            className="w-[160px] h-8 bg-gray-900 border-gray-700 text-xs"
+            data-testid="select-sort"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className="bg-gray-900 border-gray-700">
+            <SelectItem value="time_desc">Mới nhất</SelectItem>
+            <SelectItem value="time_asc">Cũ nhất</SelectItem>
+            <SelectItem value="pnl_desc">PNL cao</SelectItem>
+            <SelectItem value="pnl_asc">PNL thấp</SelectItem>
+            <SelectItem value="name_asc">Tên A→Z</SelectItem>
+            <SelectItem value="name_desc">Tên Z→A</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
       
-      <Card className="bg-slate-950 border-slate-800 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-slate-800">
-                <th className="text-left py-4 px-6 text-sm font-medium text-slate-400">Tên bot</th>
-                <th className="text-left py-4 px-4 text-sm font-medium text-slate-400">Số tiền đầu tư</th>
-                <th className="text-left py-4 px-4 text-sm font-medium text-slate-400">Tổng PNL</th>
-                <th className="text-left py-4 px-4 text-sm font-medium text-slate-400">Tỷ lệ PNL</th>
-                <th className="text-left py-4 px-4 text-sm font-medium text-slate-400">PNL từ chênh lệch giá</th>
-                <th className="text-left py-4 px-4 text-sm font-medium text-slate-400">Chu kỳ đã hoàn tất</th>
-                <th className="text-left py-4 px-4 text-sm font-medium text-slate-400">Thời gian bắt đầu</th>
-                <th className="text-left py-4 px-4 text-sm font-medium text-slate-400">Thời gian hoàn thành</th>
-                <th className="text-right py-4 px-6 text-sm font-medium text-slate-400">Hành động</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedHistory.map((bot) => {
-                const totalInvested = parseFloat(bot.totalInvested);
-                const finalValue = parseFloat(bot.finalValue);
-                const profitLoss = finalValue - totalInvested;
-                const profitLossPercent = parseFloat(bot.profitLossPercent);
-                const isProfit = profitLoss > 0;
+      {/* Bot History Cards */}
+      <div className="space-y-2">
+        {paginatedHistory.map((bot) => {
+          const totalInvested = parseFloat(bot.totalInvested);
+          const finalValue = parseFloat(bot.finalValue);
+          const profitLoss = finalValue - totalInvested;
+          const profitLossPercent = parseFloat(bot.profitLossPercent);
+          const isProfit = profitLoss > 0;
 
-                return (
-                  <tr 
-                    key={bot.id} 
-                    className="border-b border-slate-800 hover:bg-slate-900/50 transition-colors"
-                    data-testid={`history-row-${bot.id}`}
+          return (
+            <Card 
+              key={bot.id}
+              className="bg-gray-900/50 border-gray-800 hover:bg-gray-900/70 transition-all p-3"
+              data-testid={`history-row-${bot.id}`}
+            >
+              {/* Row 1: Avatar + Name + Reason Badge + Actions */}
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
+                    {bot.tokenSymbol.charAt(0)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-semibold text-white text-sm truncate" data-testid={`text-bot-name-${bot.id}`}>
+                        {bot.botName}
+                      </h3>
+                      <Badge 
+                        variant="outline" 
+                        className={`text-[10px] px-1.5 py-0 h-5 ${getCompletionReasonColor(bot.completionReason)}`}
+                        data-testid={`badge-reason-${bot.id}`}
+                      >
+                        {getCompletionReasonText(bot.completionReason)}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-gray-500 truncate">{bot.tokenSymbol}</p>
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-1.5 flex-shrink-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2.5 text-xs bg-purple-500/10 border-purple-500/30 hover:bg-purple-500/20 text-purple-400"
+                    onClick={() => setSelectedBotId(bot.botId)}
+                    data-testid={`button-detail-${bot.id}`}
                   >
-                    <td className="py-4 px-6">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white text-sm font-semibold">
-                          {bot.tokenSymbol.charAt(0)}
-                        </div>
-                        <div>
-                          <p className="font-medium text-slate-200" data-testid={`text-bot-name-${bot.id}`}>
-                            {bot.botName}
-                          </p>
-                          <Badge 
-                            variant="outline" 
-                            className={`mt-1 text-xs ${getCompletionReasonColor(bot.completionReason)}`}
-                            data-testid={`badge-reason-${bot.id}`}
-                          >
-                            {getCompletionReasonText(bot.completionReason)}
-                          </Badge>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-4 px-4">
-                      <p className="text-slate-300 font-medium" data-testid={`text-invested-${bot.id}`}>
-                        ${totalInvested.toFixed(2)}
-                      </p>
-                    </td>
-                    <td className="py-4 px-4">
-                      <p 
-                        className={`font-semibold ${isProfit ? 'text-green-400' : 'text-red-400'}`}
-                        data-testid={`text-pnl-${bot.id}`}
-                      >
-                        {isProfit ? '+' : ''}{profitLoss.toFixed(2)} USDT
-                      </p>
-                    </td>
-                    <td className="py-4 px-4">
-                      <p 
-                        className={`font-semibold ${isProfit ? 'text-green-400' : 'text-red-400'}`}
-                        data-testid={`text-pnl-percent-${bot.id}`}
-                      >
-                        {isProfit ? '+' : ''}{profitLossPercent.toFixed(2)}%
-                      </p>
-                    </td>
-                    <td className="py-4 px-4">
-                      <p className="text-slate-400 text-sm" data-testid={`text-price-diff-${bot.id}`}>
-                        {finalValue.toFixed(2)} USDT ({profitLossPercent > 0 ? '+' : ''}{profitLossPercent.toFixed(2)}%)
-                      </p>
-                    </td>
-                    <td className="py-4 px-4">
-                      <p className="text-slate-300" data-testid={`text-cycles-${bot.id}`}>
-                        {bot.cyclesCompleted || 0}
-                      </p>
-                    </td>
-                    <td className="py-4 px-4">
-                      <p className="text-slate-400 text-sm" data-testid={`text-started-${bot.id}`}>
-                        {formatDateTime(bot.startedAt)}
-                      </p>
-                    </td>
-                    <td className="py-4 px-4">
-                      <p className="text-slate-400 text-sm" data-testid={`text-completed-${bot.id}`}>
-                        {formatDateTime(bot.completedAt)}
-                      </p>
-                    </td>
-                    <td className="py-4 px-6">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="bg-slate-800 border-slate-700 hover:bg-slate-700 text-slate-300"
-                          onClick={() => setSelectedBotId(bot.botId)}
-                          data-testid={`button-detail-${bot.id}`}
-                        >
-                          Chi tiết
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-slate-400 hover:text-slate-200"
-                          onClick={() => handleCopyBotId(bot.botId)}
-                          data-testid={`button-copy-${bot.id}`}
-                        >
-                          <Copy className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-slate-400 hover:text-slate-200"
-                          onClick={() => handleShare(bot)}
-                          data-testid={`button-share-${bot.id}`}
-                        >
-                          <Share2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        
-        {/* Pagination Controls */}
-        {totalPages > 1 && (
-          <div className="border-t border-slate-800 px-6 py-4 flex items-center justify-between">
-            <div className="text-sm text-slate-400">
+                    Chi tiết
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 w-7 p-0 text-gray-400 hover:text-gray-200 hover:bg-gray-800"
+                    onClick={() => handleCopyBotId(bot.botId)}
+                    data-testid={`button-copy-${bot.id}`}
+                    title="Sao chép ID"
+                    aria-label="Sao chép ID"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 w-7 p-0 text-gray-400 hover:text-gray-200 hover:bg-gray-800"
+                    onClick={() => handleShare(bot)}
+                    data-testid={`button-share-${bot.id}`}
+                    title="Chia sẻ"
+                    aria-label="Chia sẻ"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+
+              {/* Row 2: Metrics Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 text-xs">
+                {/* Invested */}
+                <div className="flex items-center gap-1.5" data-testid={`text-invested-${bot.id}`}>
+                  <DollarSign className="h-3.5 w-3.5 text-gray-500 flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-gray-500 leading-tight">Vốn</p>
+                    <p className="text-white font-medium truncate">${totalInvested.toFixed(2)}</p>
+                  </div>
+                </div>
+
+                {/* PNL USDT */}
+                <div className="flex items-center gap-1.5" data-testid={`text-pnl-${bot.id}`}>
+                  <DollarSign className={`h-3.5 w-3.5 flex-shrink-0 ${isProfit ? 'text-green-500' : 'text-red-500'}`} />
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-gray-500 leading-tight">Lãi/Lỗ</p>
+                    <p className={`font-bold truncate ${isProfit ? 'text-green-400' : 'text-red-400'}`}>
+                      {isProfit ? '+' : ''}{profitLoss.toFixed(2)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* PNL % */}
+                <div className="flex items-center gap-1.5" data-testid={`text-pnl-percent-${bot.id}`}>
+                  <TrendingUp className={`h-3.5 w-3.5 flex-shrink-0 ${isProfit ? 'text-green-500' : 'text-red-500'}`} />
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-gray-500 leading-tight">PNL%</p>
+                    <p className={`font-bold truncate ${isProfit ? 'text-green-400' : 'text-red-400'}`}>
+                      {isProfit ? '+' : ''}{profitLossPercent.toFixed(2)}%
+                    </p>
+                  </div>
+                </div>
+
+                {/* Cycles */}
+                <div className="flex items-center gap-1.5" data-testid={`text-cycles-${bot.id}`}>
+                  <Repeat className="h-3.5 w-3.5 text-gray-500 flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-gray-500 leading-tight">Chu kỳ</p>
+                    <p className="text-gray-300 font-medium truncate">{bot.cyclesCompleted || 0}</p>
+                  </div>
+                </div>
+
+                {/* Start Time */}
+                <div className="flex items-center gap-1.5" data-testid={`text-started-${bot.id}`}>
+                  <Clock className="h-3.5 w-3.5 text-gray-500 flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-gray-500 leading-tight">Bắt đầu</p>
+                    <p className="text-gray-400 truncate text-[11px]">{formatDateTime(bot.startedAt)}</p>
+                  </div>
+                </div>
+
+                {/* Completed Time */}
+                <div className="flex items-center gap-1.5" data-testid={`text-completed-${bot.id}`}>
+                  <Clock className="h-3.5 w-3.5 text-gray-500 flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-gray-500 leading-tight">Kết thúc</p>
+                    <p className="text-gray-400 truncate text-[11px]">{formatDateTime(bot.completedAt)}</p>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Pagination Controls */}
+      {totalPages > 1 && (
+        <Card className="bg-gray-900/50 border-gray-800 p-3">
+          <div className="flex items-center justify-between">
+            <div className="text-xs text-gray-400">
               Trang {currentPage} / {totalPages} ({sortedHistory.length} bot)
             </div>
             
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-slate-900 border-slate-700 text-slate-300 disabled:opacity-50"
+                className="h-7 px-2 text-xs bg-gray-900 border-gray-700 text-gray-300 disabled:opacity-50"
                 onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
                 data-testid="button-prev-page"
               >
-                <ChevronLeft className="w-4 h-4 mr-1" />
+                <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
                 Trước
               </Button>
               
               <div className="flex gap-1">
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => {
-                  // Show first, last, current, and adjacent pages
                   if (
                     page === 1 || 
                     page === totalPages || 
@@ -345,10 +343,10 @@ export function BotHistory() {
                         key={page}
                         variant={page === currentPage ? "default" : "outline"}
                         size="sm"
-                        className={`min-w-[40px] ${
+                        className={`h-7 min-w-[28px] px-2 text-xs ${
                           page === currentPage 
                             ? 'bg-blue-600 hover:bg-blue-700 text-white' 
-                            : 'bg-slate-900 border-slate-700 text-slate-300'
+                            : 'bg-gray-900 border-gray-700 text-gray-300'
                         }`}
                         onClick={() => setCurrentPage(page)}
                         data-testid={`button-page-${page}`}
@@ -360,7 +358,7 @@ export function BotHistory() {
                     page === currentPage - 2 || 
                     page === currentPage + 2
                   ) {
-                    return <span key={page} className="text-slate-500 px-2">...</span>;
+                    return <span key={page} className="text-gray-500 px-1 text-xs">...</span>;
                   }
                   return null;
                 })}
@@ -369,18 +367,18 @@ export function BotHistory() {
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-slate-900 border-slate-700 text-slate-300 disabled:opacity-50"
+                className="h-7 px-2 text-xs bg-gray-900 border-gray-700 text-gray-300 disabled:opacity-50"
                 onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages}
                 data-testid="button-next-page"
               >
                 Sau
-                <ChevronRight className="w-4 h-4 ml-1" />
+                <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
               </Button>
             </div>
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
 
       <BotDetailModal 
         botId={selectedBotId} 
