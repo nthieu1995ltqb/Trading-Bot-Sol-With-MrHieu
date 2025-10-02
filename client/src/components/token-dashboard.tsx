@@ -210,8 +210,8 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
       {/* Trading Conditions */}
       <TradingConditionsPanel />
 
-      {/* Metrics Grid - First Row */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Metrics Grid - All 6 cards in one row */}
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
         {/* Price Changes */}
         <Card 
           data-testid="card-price-changes" 
@@ -224,7 +224,7 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
               {isPriceSatisfied && <span className="ml-auto text-xs text-blue-300">✓ Đạt</span>}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
+          <CardContent className="space-y-2 text-xs">
             <div className="flex justify-between">
               <span className="text-gray-400">5 phút:</span>
               <span data-testid="text-price-change-m5">{formatPercent(tokenData.priceChange?.m5)}</span>
@@ -256,7 +256,7 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
               {isVolumeSatisfied && <span className="ml-auto text-xs text-green-300">✓ Đạt</span>}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
+          <CardContent className="space-y-2 text-xs">
             <div className="flex justify-between">
               <span className="text-gray-400">5 phút:</span>
               <span className="text-white" data-testid="text-volume-m5">${formatNumber(tokenData.volume?.m5)}</span>
@@ -275,10 +275,6 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
             </div>
           </CardContent>
         </Card>
-      </div>
-
-      {/* Metrics Grid - Second Row (4 cards in one row) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Liquidity */}
         <Card 
           data-testid="card-liquidity"
