@@ -149,7 +149,16 @@ export class TradingBotService {
     console.log(`Bot ${bot.id} Condition 1 PASS - price dropped ${priceDropPercent.toFixed(2)}% (required: ${minDropPercent}%)`);
     
     // CONDITION 2: Check buy rules
-    const buyRules = bot.buyRules as TradingRule[];
+    // Handle both legacy format (object) and new format (array)
+    let buyRules: TradingRule[] = [];
+    if (Array.isArray(bot.buyRules)) {
+      buyRules = bot.buyRules as TradingRule[];
+    } else if (bot.buyRules && typeof bot.buyRules === 'object') {
+      // Legacy format - skip rules check for backward compatibility
+      console.log(`Bot ${bot.id} using legacy buyRules format, skipping rules evaluation`);
+      buyRules = [];
+    }
+    
     if (!this.evaluateRules(buyRules, tokenData)) {
       console.log(`Bot ${bot.id} Condition 2 FAIL - trading rules not satisfied`);
       return;

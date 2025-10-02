@@ -104,8 +104,9 @@ export function EntryConditionsMonitor({ botId }: EntryConditionsMonitorProps) {
   let priceDropPercent: number | null = null;
   let isCondition1Met = false;
   
-  // Only calculate price change when bot is waiting for entry
-  if (bot.status === "WAITING_FOR_ENTRY" && lastPrice !== null && lastPrice > 0) {
+  // Calculate price change for all active bots (WAITING_FOR_ENTRY or ENTERED)
+  // This shows current price movement monitoring in real-time
+  if ((bot.status === "WAITING_FOR_ENTRY" || bot.status === "ENTERED") && lastPrice !== null && lastPrice > 0) {
     priceDropPercent = ((lastPrice - currentPrice) / lastPrice) * 100;
     isCondition1Met = priceDropPercent >= minDropPercent;
   }
