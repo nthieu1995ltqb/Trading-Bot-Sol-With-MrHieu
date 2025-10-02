@@ -260,6 +260,8 @@ export class MemStorage implements IStorage {
       ...completionData,
       id,
       tokenName: completionData.tokenName ?? null,
+      cyclesCompleted: completionData.cyclesCompleted ?? null,
+      startedAt: completionData.startedAt ?? null,
       completedAt: new Date(),
     };
     this.botCompletions.set(id, completion);

@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Info, Copy, Share2, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { BotDetailModal } from "./bot-detail-modal";
+import { format } from "date-fns";
 
 type SortOption = 'time_desc' | 'time_asc' | 'pnl_desc' | 'pnl_asc' | 'name_asc' | 'name_desc';
 
@@ -122,6 +123,15 @@ export function BotHistory() {
     }
   };
 
+  const formatDateTime = (date: Date | string | null | undefined) => {
+    if (!date) return 'N/A';
+    try {
+      return format(new Date(date), 'dd/MM/yyyy HH:mm');
+    } catch {
+      return 'N/A';
+    }
+  };
+
   if (isLoading) {
     return (
       <Card className="p-6 bg-slate-950 border-slate-800">
@@ -185,6 +195,8 @@ export function BotHistory() {
                 <th className="text-left py-4 px-4 text-sm font-medium text-slate-400">Tỷ lệ PNL</th>
                 <th className="text-left py-4 px-4 text-sm font-medium text-slate-400">PNL từ chênh lệch giá</th>
                 <th className="text-left py-4 px-4 text-sm font-medium text-slate-400">Chu kỳ đã hoàn tất</th>
+                <th className="text-left py-4 px-4 text-sm font-medium text-slate-400">Thời gian bắt đầu</th>
+                <th className="text-left py-4 px-4 text-sm font-medium text-slate-400">Thời gian hoàn thành</th>
                 <th className="text-right py-4 px-6 text-sm font-medium text-slate-400">Hành động</th>
               </tr>
             </thead>
@@ -250,6 +262,16 @@ export function BotHistory() {
                     <td className="py-4 px-4">
                       <p className="text-slate-300" data-testid={`text-cycles-${bot.id}`}>
                         {bot.cyclesCompleted || 0}
+                      </p>
+                    </td>
+                    <td className="py-4 px-4">
+                      <p className="text-slate-400 text-sm" data-testid={`text-started-${bot.id}`}>
+                        {formatDateTime(bot.startedAt)}
+                      </p>
+                    </td>
+                    <td className="py-4 px-4">
+                      <p className="text-slate-400 text-sm" data-testid={`text-completed-${bot.id}`}>
+                        {formatDateTime(bot.completedAt)}
                       </p>
                     </td>
                     <td className="py-4 px-6">

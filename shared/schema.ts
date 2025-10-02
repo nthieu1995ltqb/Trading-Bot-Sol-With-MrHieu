@@ -97,6 +97,7 @@ export const botCompletionHistory = pgTable("bot_completion_history", {
   finalValue: decimal("final_value", { precision: 18, scale: 8 }).notNull(),
   cyclesCompleted: integer("cycles_completed").default(0),
   completionReason: text("completion_reason").notNull().default("cycle_completed"),
+  startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at").defaultNow(),
 }, (table) => ({
   userIdIdx: index("bot_completion_history_user_id_idx").on(table.userId),

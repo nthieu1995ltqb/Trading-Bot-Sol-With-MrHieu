@@ -398,6 +398,23 @@ export class TradingBotService {
       const currentPrice = parseFloat(tokenData.priceUsd);
       const finalValue = totalTokens * currentPrice;
       
+      // Get start time from EARLIEST trade in current cycle (trades are sorted newest-first)
+      let cycleStartTime: Date | null = null;
+      if (buyTrades.length > 0) {
+        const timestamps = buyTrades
+          .map(t => t.timestamp)
+          .filter((ts): ts is Date => ts !== null && ts !== undefined);
+        
+        if (timestamps.length > 0) {
+          cycleStartTime = new Date(Math.min(...timestamps.map(t => t.getTime())));
+        }
+      }
+      
+      // Fallback to bot creation time if no trades exist
+      if (!cycleStartTime && bot.createdAt) {
+        cycleStartTime = bot.createdAt;
+      }
+      
       // Save completion history
       await storage.createBotCompletion({
         botId: bot.id,
@@ -410,6 +427,7 @@ export class TradingBotService {
         finalValue: finalValue.toFixed(8),
         cyclesCompleted: currentCycle,
         completionReason,
+        startedAt: cycleStartTime,
       });
       
       console.log(`Saved completion history for bot ${bot.id}: ${profitLossPercent > 0 ? 'Profit' : 'Loss'} ${Math.abs(profitLossPercent).toFixed(2)}% (${completionReason})`);
