@@ -10,7 +10,7 @@ export class DexScreenerService {
   private readonly isDev = process.env.NODE_ENV === 'development';
   private readonly useMocks = process.env.USE_DEXS_MOCKS === 'true' || process.env.NODE_ENV === 'development';
 
-  private getMockPair(chainId: string, pairId: string): DexScreenerTokenData {
+  private getMockPair(chainId: string, pairId: string, lastKnownPrice?: string, lastKnownSymbol?: string, lastKnownName?: string): DexScreenerTokenData {
     // Known token prices for testing
     const knownTokens: Record<string, { price: string; symbol: string; name: string }> = {
       'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v': { price: '1.00', symbol: 'USDC', name: 'USD Coin' },
@@ -20,10 +20,11 @@ export class DexScreenerService {
 
     const known = knownTokens[pairId];
     
-    // Generate consistent BASE price for unknown pairs based on pairId hash
-    let basePrice = known?.price || '1.00';
-    if (!known) {
-      // Use pairId to generate a consistent hash-based BASE price between 0.0001 and 0.001
+    // PRIORITY: Use last known real price if available (preserves price continuity when API fails)
+    // This prevents sudden price jumps when falling back to mock data
+    let basePrice = lastKnownPrice || known?.price || '1.00';
+    if (!lastKnownPrice && !known) {
+      // Only generate hash-based price if we have no prior data
       let hash = 0;
       for (let i = 0; i < pairId.length; i++) {
         hash = ((hash << 5) - hash) + pairId.charCodeAt(i);
@@ -42,8 +43,8 @@ export class DexScreenerService {
     const currentPrice = parseFloat(basePrice) * (1 + fluctuationPercent);
     const price = currentPrice.toFixed(8);
     
-    const symbol = known?.symbol || 'TOKEN';
-    const name = known?.name || 'Test Token';
+    const symbol = lastKnownSymbol || known?.symbol || 'TOKEN';
+    const name = lastKnownName || known?.name || 'Test Token';
 
     return {
       chainId,
@@ -110,8 +111,12 @@ export class DexScreenerService {
         
         // Return mock data in development mode
         if (this.useMocks) {
-          console.warn(`[DEV] Using mock data for ${chainId}:${pairId}`);
-          const mockData = this.getMockPair(chainId, pairId);
+          // CRITICAL: Preserve last known price to prevent sudden jumps when API fails
+          const lastPrice = cached?.data?.priceUsd;
+          const lastSymbol = cached?.data?.baseToken?.symbol;
+          const lastName = cached?.data?.baseToken?.name;
+          console.warn(`[DEV] Using mock data for ${chainId}:${pairId}${lastPrice ? ` (preserving price: ${lastPrice})` : ''}`);
+          const mockData = this.getMockPair(chainId, pairId, lastPrice, lastSymbol, lastName);
           this.cache.set(cacheKey, {
             data: mockData,
             timestamp: Date.now(),
@@ -130,8 +135,12 @@ export class DexScreenerService {
         
         // Return mock data in development mode
         if (this.useMocks) {
-          console.warn(`[DEV] Using mock data for ${chainId}:${pairId}`);
-          const mockData = this.getMockPair(chainId, pairId);
+          // CRITICAL: Preserve last known price to prevent sudden jumps when API fails
+          const lastPrice = cached?.data?.priceUsd;
+          const lastSymbol = cached?.data?.baseToken?.symbol;
+          const lastName = cached?.data?.baseToken?.name;
+          console.warn(`[DEV] Using mock data for ${chainId}:${pairId}${lastPrice ? ` (preserving price: ${lastPrice})` : ''}`);
+          const mockData = this.getMockPair(chainId, pairId, lastPrice, lastSymbol, lastName);
           this.cache.set(cacheKey, {
             data: mockData,
             timestamp: Date.now(),
@@ -158,8 +167,12 @@ export class DexScreenerService {
       
       // Return mock data in development mode
       if (this.useMocks) {
-        console.warn(`[DEV] Using mock data for ${chainId}:${pairId} due to fetch error`);
-        const mockData = this.getMockPair(chainId, pairId);
+        // CRITICAL: Preserve last known price to prevent sudden jumps when API fails
+        const lastPrice = cached?.data?.priceUsd;
+        const lastSymbol = cached?.data?.baseToken?.symbol;
+        const lastName = cached?.data?.baseToken?.name;
+        console.warn(`[DEV] Using mock data for ${chainId}:${pairId} due to fetch error${lastPrice ? ` (preserving price: ${lastPrice})` : ''}`);
+        const mockData = this.getMockPair(chainId, pairId, lastPrice, lastSymbol, lastName);
         this.cache.set(cacheKey, {
           data: mockData,
           timestamp: Date.now(),
