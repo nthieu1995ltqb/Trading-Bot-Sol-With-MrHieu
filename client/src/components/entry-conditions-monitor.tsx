@@ -134,77 +134,84 @@ export function EntryConditionsMonitor({ botId }: EntryConditionsMonitorProps) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {/* Condition 1: Price Drop */}
-        <div 
-          className={`p-3 rounded-lg border transition-all ${
-            isCondition1Met 
-              ? 'bg-gradient-to-br from-green-900/40 to-green-800/20 border-green-500/50' 
-              : 'border-gray-700 bg-gray-800/30'
-          }`}
-          data-testid="condition-1-card"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <TrendingDown className={`w-4 h-4 ${isCondition1Met ? 'text-green-400' : 'text-gray-400'}`} />
-              <span className="text-sm font-medium">Điều kiện 1: Giá giảm ({timeframeName})</span>
+        {/* Combined Conditions Row */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* Condition 1: Price Drop */}
+          <div 
+            className={`p-3 rounded-lg border transition-all ${
+              isCondition1Met 
+                ? 'bg-gradient-to-br from-green-900/40 to-green-800/20 border-green-500/50' 
+                : 'border-gray-700 bg-gray-800/30'
+            }`}
+            data-testid="condition-1-card"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <TrendingDown className={`w-4 h-4 ${isCondition1Met ? 'text-green-400' : 'text-gray-400'}`} />
+                <span className="text-sm font-medium">Điều kiện 1: Giá giảm</span>
+              </div>
+              {isCondition1Met ? (
+                <CheckCircle2 className="w-4 h-4 text-green-400" data-testid="condition-1-met" />
+              ) : (
+                <XCircle className="w-4 h-4 text-gray-500" data-testid="condition-1-not-met" />
+              )}
             </div>
-            {isCondition1Met ? (
-              <CheckCircle2 className="w-4 h-4 text-green-400" data-testid="condition-1-met" />
-            ) : (
-              <XCircle className="w-4 h-4 text-gray-500" data-testid="condition-1-not-met" />
-            )}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs text-gray-400">
+                <span>Yêu cầu giảm:</span>
+                <span className="font-medium">{minDropPercent}%</span>
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-gray-400">Thực tế:</span>
+                {priceDropPercent !== null ? (
+                  <span className={`font-semibold ${priceDropPercent >= minDropPercent ? 'text-green-400' : 'text-red-400'}`} data-testid="price-change-value">
+                    {priceDropPercent.toFixed(2)}%
+                  </span>
+                ) : (
+                  <span className="text-gray-500" data-testid="price-change-value">
+                    Đang chờ...
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-gray-400">% Giảm giá (yêu cầu: {minDropPercent}%):</span>
-            {priceDropPercent !== null ? (
-              <span className={priceDropPercent > 0 ? 'text-red-400 font-semibold' : 'text-green-400'} data-testid="price-change-value">
-                {priceDropPercent.toFixed(2)}%
-              </span>
-            ) : (
-              <span className="text-gray-500" data-testid="price-change-value">
-                Đang chờ...
-              </span>
-            )}
-          </div>
-        </div>
 
-        {/* Condition 2: Trading Rules */}
-        <div 
-          className={`p-3 rounded-lg border transition-all ${
-            isCondition2Met 
-              ? 'bg-gradient-to-br from-blue-900/40 to-blue-800/20 border-blue-500/50' 
-              : 'border-gray-700 bg-gray-800/30'
-          }`}
-          data-testid="condition-2-card"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <Shield className={`w-4 h-4 ${isCondition2Met ? 'text-blue-400' : 'text-gray-400'}`} />
-              <span className="text-sm font-medium">Điều kiện 2: Trading Rules</span>
+          {/* Condition 2: Trading Rules */}
+          <div 
+            className={`p-3 rounded-lg border transition-all ${
+              isCondition2Met 
+                ? 'bg-gradient-to-br from-blue-900/40 to-blue-800/20 border-blue-500/50' 
+                : 'border-gray-700 bg-gray-800/30'
+            }`}
+            data-testid="condition-2-card"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <Shield className={`w-4 h-4 ${isCondition2Met ? 'text-blue-400' : 'text-gray-400'}`} />
+                <span className="text-sm font-medium">Điều kiện 2: Trading Rules</span>
+              </div>
+              {isCondition2Met ? (
+                <CheckCircle2 className="w-4 h-4 text-blue-400" data-testid="condition-2-met" />
+              ) : (
+                <XCircle className="w-4 h-4 text-gray-500" data-testid="condition-2-not-met" />
+              )}
             </div>
-            {isCondition2Met ? (
-              <CheckCircle2 className="w-4 h-4 text-blue-400" data-testid="condition-2-met" />
-            ) : (
-              <XCircle className="w-4 h-4 text-gray-500" data-testid="condition-2-not-met" />
-            )}
-          </div>
-          <div className="space-y-2">
-            <>
+            <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-gray-400">
                   {botRules.length === 0 ? 'Tiến độ (mặc định):' : 'Tiến độ:'}
                 </span>
                 <span className={`font-semibold ${isCondition2Met ? 'text-blue-400' : 'text-gray-400'}`}>
-                  {metRulesCount}/{totalRulesCount} điều kiện đạt
+                  {metRulesCount}/{totalRulesCount} đạt
                 </span>
               </div>
               <Progress 
                 value={rulesProgress} 
                 className="h-2 bg-gray-700"
-                indicatorClassName="bg-blue-500"
+                indicatorClassName={isCondition2Met ? "bg-blue-500" : "bg-gray-500"}
                 data-testid="condition-2-progress"
               />
-            </>
+            </div>
           </div>
         </div>
 
