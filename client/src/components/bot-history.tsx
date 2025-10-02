@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BotCompletionHistory } from "@shared/schema";
 import { Card } from "@/components/ui/card";
@@ -5,9 +6,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Info, Copy, Share2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { BotDetailModal } from "./bot-detail-modal";
 
 export function BotHistory() {
   const { toast } = useToast();
+  const [selectedBotId, setSelectedBotId] = useState<string | null>(null);
   
   const { data: history, isLoading } = useQuery<BotCompletionHistory[]>({
     queryKey: ['/api/bots/completion-history'],
@@ -163,6 +166,7 @@ export function BotHistory() {
                           variant="outline"
                           size="sm"
                           className="bg-slate-800 border-slate-700 hover:bg-slate-700 text-slate-300"
+                          onClick={() => setSelectedBotId(bot.botId)}
                           data-testid={`button-detail-${bot.id}`}
                         >
                           Chi tiết
@@ -194,6 +198,11 @@ export function BotHistory() {
           </table>
         </div>
       </Card>
+
+      <BotDetailModal 
+        botId={selectedBotId} 
+        onClose={() => setSelectedBotId(null)} 
+      />
     </div>
   );
 }
