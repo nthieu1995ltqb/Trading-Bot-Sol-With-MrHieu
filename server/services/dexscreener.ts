@@ -20,19 +20,27 @@ export class DexScreenerService {
 
     const known = knownTokens[pairId];
     
-    // Generate consistent price for unknown pairs based on pairId hash
-    // This ensures same pair always gets same mock price
-    let price = known?.price || '1.00';
+    // Generate consistent BASE price for unknown pairs based on pairId hash
+    let basePrice = known?.price || '1.00';
     if (!known) {
-      // Use pairId to generate a consistent hash-based price between 0.0001 and 0.001
+      // Use pairId to generate a consistent hash-based BASE price between 0.0001 and 0.001
       let hash = 0;
       for (let i = 0; i < pairId.length; i++) {
         hash = ((hash << 5) - hash) + pairId.charCodeAt(i);
         hash = hash & hash;
       }
       const normalizedHash = Math.abs(hash) / 2147483647;
-      price = (0.0001 + normalizedHash * 0.0009).toFixed(8);
+      basePrice = (0.0001 + normalizedHash * 0.0009).toFixed(8);
     }
+    
+    // Add realistic time-based price fluctuation (±3% per minute)
+    // This simulates market movements while keeping prices within reasonable range
+    const now = Date.now();
+    const minutesSinceEpoch = Math.floor(now / 60000); // Changes every minute
+    const fluctuationSeed = minutesSinceEpoch + pairId.charCodeAt(0);
+    const fluctuationPercent = (Math.sin(fluctuationSeed) * 3) / 100; // ±3%
+    const currentPrice = parseFloat(basePrice) * (1 + fluctuationPercent);
+    const price = currentPrice.toFixed(8);
     
     const symbol = known?.symbol || 'TOKEN';
     const name = known?.name || 'Test Token';
