@@ -116,20 +116,20 @@ export function TradingConditionsPanel() {
 
   return (
     <Card data-testid="card-trading-conditions">
-      <CardHeader className="pb-3">
+      <CardHeader className="pb-2 pt-3">
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-sm font-medium flex items-center gap-2">
               <Settings2 className="w-4 h-4 text-blue-400" />
               Điều kiện giao dịch (Condition 2)
             </CardTitle>
-            <CardDescription className="text-xs mt-1">
+            <CardDescription className="text-[10px] mt-0.5">
               {conditions.length} điều kiện đã thiết lập
             </CardDescription>
           </div>
           <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-              <Button size="sm" variant="outline" data-testid="button-edit-conditions">
+              <Button size="sm" variant="outline" className="h-7" data-testid="button-edit-conditions">
                 <Settings2 className="w-3 h-3 mr-1" />
                 Chỉnh sửa
               </Button>
@@ -275,18 +275,18 @@ export function TradingConditionsPanel() {
           </Dialog>
         </div>
       </CardHeader>
-      <CardContent className="space-y-1 text-xs">
-        <div className="max-h-32 overflow-y-auto space-y-1">
+      <CardContent className="space-y-0.5 text-[11px] pt-2">
+        <div className="max-h-20 overflow-y-auto space-y-0.5">
           {conditions.slice(0, 5).map((condition, index) => (
-            <div key={index} className="flex items-center gap-2">
-              <Badge variant="outline" className="text-[10px] py-0">
+            <div key={index} className="flex items-center gap-1.5">
+              <Badge variant="outline" className="text-[9px] py-0 px-1">
                 {condition.logicalOperator || (index === conditions.length - 1 ? '' : 'AND')}
               </Badge>
               <span className="text-gray-300">{formatRuleDisplay(condition)}</span>
             </div>
           ))}
           {conditions.length > 5 && (
-            <div className="text-gray-500 text-center pt-1">
+            <div className="text-gray-500 text-center pt-0.5 text-[10px]">
               +{conditions.length - 5} điều kiện khác...
             </div>
           )}
