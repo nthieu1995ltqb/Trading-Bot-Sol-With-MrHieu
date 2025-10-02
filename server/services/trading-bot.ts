@@ -108,10 +108,12 @@ export class TradingBotService {
       
       // Update lastCheckedPrice once per cycle for next cycle's comparison
       // This ensures consistent 5-second (or timeframe) price tracking
-      // BUT: Skip update if bot was reset (lastCheckedPrice set to null during exit/restart)
       const postCheckBot = await storage.getBot(latestBot.id);
-      if (postCheckBot && postCheckBot.isActive && postCheckBot.lastCheckedPrice !== null) {
+      if (postCheckBot && postCheckBot.isActive) {
         await storage.updateBot(latestBot.id, { lastCheckedPrice: currentPrice.toString() });
+        console.log(`Bot ${latestBot.id} updated lastCheckedPrice to $${currentPrice.toString()}`);
+      } else {
+        console.log(`Bot ${latestBot.id} SKIP lastCheckedPrice update - postCheckBot: ${!!postCheckBot}, isActive: ${postCheckBot?.isActive}`);
       }
     } catch (error) {
       console.error(`Error processing bot cycle for ${bot.id}:`, error);
