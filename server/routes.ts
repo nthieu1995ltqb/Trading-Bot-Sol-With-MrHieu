@@ -608,6 +608,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           // Calculate average price for this cycle (giá trung bình tất cả BUY + DCA)
           const avgPrice = totalTokensBought > 0 ? totalInvested / totalTokensBought : 0;
+          const entryPrice = avgPrice > 0 ? avgPrice.toString() : null;
           
           let cyclePnl = 0;
           let sellPrice = null;
@@ -624,7 +625,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           return {
             cycleNumber: cycleNum,
-            entryPrice: avgPrice > 0 ? avgPrice.toString() : null,
+            entryPrice: entryPrice,
             sellPrice: sellPrice,
             dcaOrders: dcaOrders,
             dcaCount: dcaOrders.length,
