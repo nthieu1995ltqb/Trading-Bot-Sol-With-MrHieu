@@ -135,10 +135,10 @@ export function EntryConditionsMonitor({ botId }: EntryConditionsMonitorProps) {
       </CardHeader>
       <CardContent className="space-y-3">
         {/* Combined Conditions Row */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="flex flex-col md:flex-row gap-3">
           {/* Condition 1: Price Drop */}
           <div 
-            className={`p-3 rounded-lg border transition-all ${
+            className={`flex-1 p-3 rounded-lg border transition-all ${
               isCondition1Met 
                 ? 'bg-gradient-to-br from-green-900/40 to-green-800/20 border-green-500/50' 
                 : 'border-gray-700 bg-gray-800/30'
@@ -178,7 +178,7 @@ export function EntryConditionsMonitor({ botId }: EntryConditionsMonitorProps) {
 
           {/* Condition 2: Trading Rules */}
           <div 
-            className={`p-3 rounded-lg border transition-all ${
+            className={`flex-1 p-3 rounded-lg border transition-all ${
               isCondition2Met 
                 ? 'bg-gradient-to-br from-blue-900/40 to-blue-800/20 border-blue-500/50' 
                 : 'border-gray-700 bg-gray-800/30'
