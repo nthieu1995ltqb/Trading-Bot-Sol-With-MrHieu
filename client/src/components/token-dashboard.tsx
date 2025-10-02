@@ -210,8 +210,8 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
       {/* Trading Conditions */}
       <TradingConditionsPanel />
 
-      {/* Metrics Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {/* Metrics Grid - First Row */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Price Changes */}
         <Card 
           data-testid="card-price-changes" 
@@ -275,7 +275,10 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
             </div>
           </CardContent>
         </Card>
+      </div>
 
+      {/* Metrics Grid - Second Row (4 cards in one row) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Liquidity */}
         <Card 
           data-testid="card-liquidity"
@@ -288,7 +291,7 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
               {isLiquiditySatisfied && <span className="ml-auto text-xs text-cyan-300">✓ Đạt</span>}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
+          <CardContent className="space-y-2 text-xs">
             <div className="flex justify-between">
               <span className="text-gray-400">USD:</span>
               <span className="text-white" data-testid="text-liquidity-usd">${formatNumber(tokenData.liquidity?.usd)}</span>
@@ -316,7 +319,7 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
               {isTxnsSatisfied && <span className="ml-auto text-xs text-purple-300">✓ Đạt</span>}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
+          <CardContent className="space-y-2 text-xs">
             <div className="flex justify-between">
               <span className="text-gray-400">5 phút:</span>
               <span className="text-white" data-testid="text-txns-m5">
@@ -364,7 +367,7 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
               {isMarketCapSatisfied && <span className="ml-auto text-xs text-yellow-300">✓ Đạt</span>}
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
+          <CardContent className="space-y-2 text-xs">
             <div className="flex justify-between">
               <span className="text-gray-400">FDV:</span>
               <span className="text-white" data-testid="text-fdv">${formatNumber(tokenData.fdv)}</span>
@@ -382,34 +385,33 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
 
         {/* Pool Info */}
         <Card data-testid="card-pool-info">
-          <CardHeader className="pb-2">
+          <CardHeader className="pb-3">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
               <Clock className="w-4 h-4 text-orange-400" />
               Thông tin Pool
             </CardTitle>
           </CardHeader>
-          <CardContent className="pt-2">
-            <div className="flex items-center justify-between gap-3 text-xs">
-              <span className="text-gray-400">Tuổi pool: 
-                <span className="text-white ml-1" data-testid="text-pool-age">
-                  {tokenData.pairCreatedAt
-                    ? formatDistanceToNow(new Date(tokenData.pairCreatedAt), { locale: vi, addSuffix: true })
-                    : 'N/A'}
-                </span>
+          <CardContent className="space-y-2 text-xs">
+            <div className="flex justify-between">
+              <span className="text-gray-400">Tuổi pool:</span>
+              <span className="text-white" data-testid="text-pool-age">
+                {tokenData.pairCreatedAt
+                  ? formatDistanceToNow(new Date(tokenData.pairCreatedAt), { locale: vi, addSuffix: true })
+                  : 'N/A'}
               </span>
-              {tokenData.url && (
-                <a
-                  href={tokenData.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1 text-blue-400 hover:text-blue-300 transition-colors whitespace-nowrap"
-                  data-testid="link-dexscreener"
-                >
-                  <ExternalLink className="w-3 h-3" />
-                  Xem trên DexScreener
-                </a>
-              )}
             </div>
+            {tokenData.url && (
+              <a
+                href={tokenData.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 text-blue-400 hover:text-blue-300 transition-colors"
+                data-testid="link-dexscreener"
+              >
+                <ExternalLink className="w-3 h-3" />
+                Xem trên DexScreener
+              </a>
+            )}
           </CardContent>
         </Card>
       </div>
