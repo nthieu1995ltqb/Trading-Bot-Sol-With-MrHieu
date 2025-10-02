@@ -95,6 +95,8 @@ export const botCompletionHistory = pgTable("bot_completion_history", {
   profitLossPercent: decimal("profit_loss_percent", { precision: 10, scale: 2 }).notNull(),
   totalInvested: decimal("total_invested", { precision: 18, scale: 8 }).notNull(),
   finalValue: decimal("final_value", { precision: 18, scale: 8 }).notNull(),
+  cyclesCompleted: integer("cycles_completed").default(0),
+  completionReason: text("completion_reason").notNull().default("cycle_completed"),
   completedAt: timestamp("completed_at").defaultNow(),
 }, (table) => ({
   userIdIdx: index("bot_completion_history_user_id_idx").on(table.userId),

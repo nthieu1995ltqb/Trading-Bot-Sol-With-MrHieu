@@ -10,6 +10,7 @@ import { BotTradeHistory } from '@/components/bot-trade-history';
 import { BotDetailModal } from '@/components/bot-detail-modal';
 import { WalletConnector } from '@/components/wallet-connector';
 import { EntryConditionsMonitor } from '@/components/entry-conditions-monitor';
+import { BotHistory } from '@/components/bot-history';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -186,15 +187,18 @@ export default function TradeStudio() {
             </div>
           )}
 
-          {/* Bottom: Bot Status and Trade History */}
+          {/* Bottom: Bot Status, Trade History, and Bot History */}
           <div className="mt-4">
             <Tabs defaultValue="status" className="w-full">
               <TabsList className="bg-gray-900 border border-gray-800">
                 <TabsTrigger value="status" data-testid="tab-status">
                   Trạng thái Bot ({bots.filter(b => b.isActive).length})
                 </TabsTrigger>
-                <TabsTrigger value="history" data-testid="tab-history">
+                <TabsTrigger value="trade-history" data-testid="tab-trade-history">
                   Lịch sử giao dịch
+                </TabsTrigger>
+                <TabsTrigger value="bot-history" data-testid="tab-bot-history">
+                  Lịch sử Bot
                 </TabsTrigger>
               </TabsList>
               
@@ -215,7 +219,7 @@ export default function TradeStudio() {
                 />
               </TabsContent>
               
-              <TabsContent value="history" className="mt-4">
+              <TabsContent value="trade-history" className="mt-4">
                 {selectedBot ? (
                   <BotTradeHistory 
                     botId={selectedBot.id} 
@@ -228,6 +232,10 @@ export default function TradeStudio() {
                     </div>
                   </Card>
                 )}
+              </TabsContent>
+              
+              <TabsContent value="bot-history" className="mt-4">
+                <BotHistory />
               </TabsContent>
             </Tabs>
           </div>

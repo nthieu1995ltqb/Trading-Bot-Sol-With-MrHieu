@@ -427,6 +427,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post('/api/bots/:id/stop-manual', async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const success = await tradingBotService.stopBotManually(id);
+      
+      if (!success) {
+        return res.status(400).json({ error: 'Failed to stop bot manually' });
+      }
+      
+      broadcast({
+        type: 'BOT_UPDATED',
+        data: await storage.getBot(id)
+      });
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Error stopping bot manually:', error);
+      res.status(500).json({ error: 'Failed to stop bot manually' });
+    }
+  });
+
   app.post('/api/bots/:id/complete', async (req, res) => {
     try {
       const { id } = req.params;

@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { TradingBot } from '@shared/schema';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Eye, BarChart3, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { Eye, BarChart3, ArrowUpDown, ArrowUp, ArrowDown, StopCircle } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useMutation } from '@tanstack/react-query';
+import { queryClient, apiRequest } from '@/lib/queryClient';
+import { useToast } from '@/hooks/use-toast';
 
 export type BotWithPnl = TradingBot & {
   pnlPercent: number;
@@ -21,8 +24,30 @@ interface BotListTableProps {
 }
 
 export function BotListTable({ bots, onBotClick, onMonitorClick }: BotListTableProps) {
+  const { toast } = useToast();
   const [sortField, setSortField] = useState<SortField>('createdAt');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  
+  const stopBotMutation = useMutation({
+    mutationFn: async (botId: string) => {
+      return await apiRequest('POST', `/api/bots/${botId}/stop-manual`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/bots'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/bots/completion-history'] });
+      toast({
+        title: "Bot đã dừng",
+        description: "Bot đã được dừng và lưu vào lịch sử",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Lỗi",
+        description: error.message || "Không thể dừng bot",
+        variant: "destructive",
+      });
+    },
+  });
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -199,6 +224,18 @@ export function BotListTable({ bots, onBotClick, onMonitorClick }: BotListTableP
                   </td>
                   <td className="py-3 px-4">
                     <div className="flex items-center justify-center gap-2">
+                      {bot.isActive && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => stopBotMutation.mutate(bot.id)}
+                          disabled={stopBotMutation.isPending}
+                          className="bg-red-500/10 border-red-500/30 hover:bg-red-500/20 text-red-400"
+                          data-testid={`button-stop-${bot.id}`}
+                        >
+                          <StopCircle className="h-4 w-4" />
+                        </Button>
+                      )}
                       <Button
                         variant="outline"
                         size="sm"

@@ -111,9 +111,6 @@ export class TradingBotService {
       const postCheckBot = await storage.getBot(latestBot.id);
       if (postCheckBot && postCheckBot.isActive) {
         await storage.updateBot(latestBot.id, { lastCheckedPrice: currentPrice.toString() });
-        console.log(`Bot ${latestBot.id} updated lastCheckedPrice to $${currentPrice.toString()}`);
-      } else {
-        console.log(`Bot ${latestBot.id} SKIP lastCheckedPrice update - postCheckBot: ${!!postCheckBot}, isActive: ${postCheckBot?.isActive}`);
       }
     } catch (error) {
       console.error(`Error processing bot cycle for ${bot.id}:`, error);
@@ -290,6 +287,20 @@ export class TradingBotService {
   }
 
   private async completeBotAndStop(bot: TradingBot, reason: string): Promise<void> {
+    // Lưu vào lịch sử với lý do: hoàn tất chu kỳ
+    try {
+      const tokenData = await dexScreenerService.getTokenPair(bot.chainId, bot.pairId);
+      if (tokenData) {
+        const avgPrice = await this.calculateAveragePrice(bot.id, bot.currentCycle ?? 1);
+        const currentPrice = parseFloat(tokenData.priceUsd);
+        const profitPercent = avgPrice > 0 ? ((currentPrice - avgPrice) / avgPrice) * 100 : 0;
+        
+        await this.saveBotCompletion(bot, tokenData, profitPercent, 'cycle_completed');
+      }
+    } catch (error) {
+      console.error(`Error saving completion history for bot ${bot.id}:`, error);
+    }
+    
     await storage.updateBot(bot.id, { 
       status: "CLOSED", 
       isActive: false, 
@@ -297,6 +308,44 @@ export class TradingBotService {
     });
     console.log(`Bot ${bot.id} completed: ${reason}`);
     this.stopBot(bot.id);
+  }
+  
+  async stopBotManually(botId: string): Promise<boolean> {
+    const bot = await storage.getBot(botId);
+    if (!bot) {
+      return false;
+    }
+
+    // Lưu vào lịch sử với lý do: dừng thủ công
+    try {
+      const tokenData = await dexScreenerService.getTokenPair(bot.chainId, bot.pairId);
+      if (tokenData) {
+        const avgPrice = await this.calculateAveragePrice(bot.id, bot.currentCycle ?? 1);
+        const currentPrice = parseFloat(tokenData.priceUsd);
+        const profitPercent = avgPrice > 0 ? ((currentPrice - avgPrice) / avgPrice) * 100 : 0;
+        
+        await this.saveBotCompletion(bot, tokenData, profitPercent, 'manual_stop');
+      }
+    } catch (error) {
+      console.error(`Error saving completion history for manually stopped bot ${botId}:`, error);
+    }
+
+    // Cập nhật trạng thái bot
+    await storage.updateBot(botId, { 
+      status: "CLOSED", 
+      isActive: false, 
+      isCompleted: true 
+    });
+    
+    // Dừng polling
+    const interval = this.pollingIntervals.get(botId);
+    if (interval) {
+      clearInterval(interval);
+      this.pollingIntervals.delete(botId);
+    }
+    
+    console.log(`Bot ${botId} stopped manually by user`);
+    return true;
   }
 
   private async restartBotForNextCycle(bot: TradingBot, currentCycle: number): Promise<void> {
@@ -315,7 +364,12 @@ export class TradingBotService {
     console.log(`Bot ${bot.id} restarted for cycle ${nextCycle}/${bot.maxRestartCycles}`);
   }
 
-  private async saveBotCompletion(bot: TradingBot, tokenData: DexScreenerTokenData, profitLossPercent: number): Promise<void> {
+  private async saveBotCompletion(
+    bot: TradingBot, 
+    tokenData: DexScreenerTokenData, 
+    profitLossPercent: number,
+    completionReason: 'cycle_completed' | 'manual_stop' = 'cycle_completed'
+  ): Promise<void> {
     try {
       // Calculate total invested (sum of buy trades in current cycle)
       const currentCycle = bot.currentCycle ?? 1;
@@ -345,9 +399,11 @@ export class TradingBotService {
         profitLossPercent: profitLossPercent.toFixed(2),
         totalInvested: totalInvested.toFixed(8),
         finalValue: finalValue.toFixed(8),
+        cyclesCompleted: currentCycle,
+        completionReason,
       });
       
-      console.log(`Saved completion history for bot ${bot.id}: ${profitLossPercent > 0 ? 'Profit' : 'Loss'} ${Math.abs(profitLossPercent).toFixed(2)}%`);
+      console.log(`Saved completion history for bot ${bot.id}: ${profitLossPercent > 0 ? 'Profit' : 'Loss'} ${Math.abs(profitLossPercent).toFixed(2)}% (${completionReason})`);
     } catch (error) {
       console.error(`Error saving bot completion for ${bot.id}:`, error);
     }
