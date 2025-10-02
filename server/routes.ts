@@ -225,7 +225,77 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = await getDemoUserId(); // Use demo user
       const bots = await storage.getBotsByUser(userId);
-      res.json(bots);
+      
+      // Calculate PNL for each bot
+      const botsWithPnl = await Promise.all(bots.map(async (bot) => {
+        try {
+          const trades = await storage.getTradeHistory(bot.id);
+          const currentCycle = bot.currentCycle ?? 1;
+          
+          // Get current price
+          const tokenData = await dexScreenerService.getTokenPair(bot.chainId, bot.pairId);
+          const currentPrice = tokenData ? parseFloat(tokenData.priceUsd) : 0;
+          
+          // Calculate TOTAL PNL% across ALL cycles
+          const cycleMap = new Map<number, typeof trades>();
+          trades.forEach(trade => {
+            const cycleNum = trade.cycleNumber ?? 1;
+            if (!cycleMap.has(cycleNum)) {
+              cycleMap.set(cycleNum, []);
+            }
+            cycleMap.get(cycleNum)!.push(trade);
+          });
+          
+          let totalInvestedAllCycles = 0;
+          let totalValueAllCycles = 0;
+          
+          cycleMap.forEach((cycleTrades, cycleNum) => {
+            const cycleBuyTrades = cycleTrades.filter(t => t.eventType === 'BUY' || t.eventType === 'DCA');
+            const cycleSellEvent = cycleTrades.find(t => t.eventType === 'SELL');
+            
+            const cycleInvested = cycleBuyTrades.reduce((sum, t) => 
+              sum + parseFloat(t.usdtSpent || '0'), 0
+            );
+            
+            totalInvestedAllCycles += cycleInvested;
+            
+            if (cycleSellEvent) {
+              // Completed cycle: use SELL value
+              totalValueAllCycles += Math.abs(parseFloat(cycleSellEvent.usdtSpent || '0'));
+            } else if (cycleNum === currentCycle) {
+              // Current running cycle: use current market value
+              const cycleTokens = cycleBuyTrades.reduce((sum, t) => 
+                sum + parseFloat(t.tokenQuantity || '0'), 0
+              );
+              totalValueAllCycles += cycleTokens * currentPrice;
+            }
+            // If cycle has no SELL and is not current, it's abandoned - skip value
+          });
+          
+          const pnlPercent = totalInvestedAllCycles > 0 
+            ? ((totalValueAllCycles - totalInvestedAllCycles) / totalInvestedAllCycles) * 100 
+            : 0;
+          
+          const profitUsdt = (pnlPercent / 100) * totalInvestedAllCycles;
+          
+          return {
+            ...bot,
+            pnlPercent: parseFloat(pnlPercent.toFixed(2)),
+            profitUsdt: parseFloat(profitUsdt.toFixed(2)),
+            totalInvested: parseFloat(totalInvestedAllCycles.toFixed(2)),
+          };
+        } catch (error) {
+          console.error(`Error calculating PNL for bot ${bot.id}:`, error);
+          return {
+            ...bot,
+            pnlPercent: 0,
+            profitUsdt: 0,
+            totalInvested: 0,
+          };
+        }
+      }));
+      
+      res.json(botsWithPnl);
     } catch (error) {
       console.error('Error fetching bots:', error);
       res.status(500).json({ error: 'Failed to fetch bots' });

@@ -5,6 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { TokenDashboard } from '@/components/token-dashboard';
 import { BotStatus } from '@/components/bot-status';
+import { BotListTable, type BotWithPnl } from '@/components/bot-list-table';
 import { BotTradeHistory } from '@/components/bot-trade-history';
 import { BotDetailModal } from '@/components/bot-detail-modal';
 import { WalletConnector } from '@/components/wallet-connector';
@@ -51,7 +52,7 @@ export default function TradeStudio() {
     enabled: !!searchPairId && searchPairId.length > 10,
   });
 
-  const { data: bots = [] } = useQuery<TradingBot[]>({
+  const { data: bots = [] } = useQuery<BotWithPnl[]>({
     queryKey: ['/api/bots'],
     refetchInterval: 5000,
   });
@@ -198,31 +199,20 @@ export default function TradeStudio() {
               </TabsList>
               
               <TabsContent value="status" className="mt-4">
-                {bots.filter(b => b.isActive).length === 0 ? (
-                  <Card className="bg-gray-900/50 border-gray-800 p-4">
-                    <div className="text-sm text-gray-400 text-center py-8">
-                      <p>Chưa có bot nào đang hoạt động</p>
-                      <p className="text-xs mt-2">Tạo bot mới từ sidebar để bắt đầu</p>
-                    </div>
-                  </Card>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {bots.filter(b => b.isActive).map(bot => (
-                      <BotStatus 
-                        key={bot.id} 
-                        bot={bot} 
-                        onBotClick={() => {
-                          setSelectedBotId(bot.id);
-                          setModalBotId(bot.id);
-                        }}
-                        onMonitorClick={() => {
-                          setSearchPairId(bot.pairId);
-                          setSelectedBotId(bot.id);
-                        }}
-                      />
-                    ))}
-                  </div>
-                )}
+                <BotListTable
+                  bots={bots.filter(b => b.isActive)}
+                  onBotClick={(botId) => {
+                    setSelectedBotId(botId);
+                    setModalBotId(botId);
+                  }}
+                  onMonitorClick={(botId) => {
+                    const bot = bots.find(b => b.id === botId);
+                    if (bot) {
+                      setSearchPairId(bot.pairId);
+                      setSelectedBotId(botId);
+                    }
+                  }}
+                />
               </TabsContent>
               
               <TabsContent value="history" className="mt-4">
