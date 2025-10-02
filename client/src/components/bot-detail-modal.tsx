@@ -285,25 +285,54 @@ export function BotDetailModal({ botId, onClose }: BotDetailModalProps) {
                                   ${cycle.totalInvested.toFixed(2)}
                                 </td>
                                 <td className="py-3 px-2 text-right">
-                                  {cycle.hasSell ? (
-                                    <span className={`font-bold ${cycle.pnlPercent >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                                      {cycle.pnlPercent >= 0 ? '+' : ''}{cycle.pnlPercent.toFixed(2)}%
-                                    </span>
-                                  ) : (
-                                    <span className="text-muted-foreground">-</span>
-                                  )}
+                                  {(() => {
+                                    // For running cycles, calculate realtime PNL based on current price
+                                    if (cycle.status === 'running' && cycle.entryPrice && details?.currentStats?.currentPrice) {
+                                      const entryPrice = parseFloat(cycle.entryPrice);
+                                      const currentPrice = parseFloat(details.currentStats.currentPrice);
+                                      const realtimePnl = ((currentPrice - entryPrice) / entryPrice) * 100;
+                                      return (
+                                        <span className={`font-bold ${realtimePnl >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                                          {realtimePnl >= 0 ? '+' : ''}{realtimePnl.toFixed(2)}%
+                                        </span>
+                                      );
+                                    }
+                                    // For completed cycles, show the final PNL
+                                    if (cycle.hasSell) {
+                                      return (
+                                        <span className={`font-bold ${cycle.pnlPercent >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                                          {cycle.pnlPercent >= 0 ? '+' : ''}{cycle.pnlPercent.toFixed(2)}%
+                                        </span>
+                                      );
+                                    }
+                                    return <span className="text-muted-foreground">-</span>;
+                                  })()}
                                 </td>
                                 <td className="py-3 px-2 text-right">
-                                  {cycle.hasSell ? (
-                                    <span className={`font-bold ${cycle.pnlPercent >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                                      {(() => {
-                                        const profitUsdt = (cycle.pnlPercent / 100) * cycle.totalInvested;
-                                        return `${profitUsdt >= 0 ? '+' : ''}$${profitUsdt.toFixed(2)}`;
-                                      })()}
-                                    </span>
-                                  ) : (
-                                    <span className="text-muted-foreground">-</span>
-                                  )}
+                                  {(() => {
+                                    // For running cycles, calculate realtime profit based on current price
+                                    if (cycle.status === 'running' && cycle.entryPrice && details?.currentStats?.currentPrice) {
+                                      const entryPrice = parseFloat(cycle.entryPrice);
+                                      const currentPrice = parseFloat(details.currentStats.currentPrice);
+                                      const realtimePnl = ((currentPrice - entryPrice) / entryPrice) * 100;
+                                      const profitUsdt = (realtimePnl / 100) * cycle.totalInvested;
+                                      return (
+                                        <span className={`font-bold ${profitUsdt >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                                          {profitUsdt >= 0 ? '+' : ''}${profitUsdt.toFixed(2)}
+                                        </span>
+                                      );
+                                    }
+                                    // For completed cycles, show the final profit
+                                    if (cycle.hasSell) {
+                                      const profitUsdt = (cycle.pnlPercent / 100) * cycle.totalInvested;
+                                      return (
+                                        <span className={`font-bold ${cycle.pnlPercent >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                                          {profitUsdt >= 0 ? '+' : ''}${profitUsdt.toFixed(2)}
+                                        </span>
+                                      );
+                                    }
+                                    return <span className="text-muted-foreground">-</span>;
+                                  })()}
                                 </td>
                                 <td className="py-3 px-2 text-center">
                                   <Badge 
