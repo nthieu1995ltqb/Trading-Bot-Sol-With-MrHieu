@@ -575,6 +575,24 @@ export class TradingBotService {
   private async executeSell(bot: TradingBot, tokenData: DexScreenerTokenData, eventType: "SELL"): Promise<void> {
     const price = parseFloat(tokenData.priceUsd);
     const totalTokens = await this.calculateTotalTokens(bot.id, bot.currentCycle ?? 1);
+    const avgPrice = await this.calculateAveragePrice(bot.id, bot.currentCycle ?? 1);
+    
+    // PRICE ANOMALY DETECTION: Log warning for abnormal price deviations
+    // Note: We still allow the sell to proceed for legitimate stop-loss execution
+    if (avgPrice > 0) {
+      const priceDeviationPercent = ((price - avgPrice) / avgPrice) * 100;
+      const stopLossPercent = parseFloat(bot.stopLossPercent);
+      const expectedMaxDeviation = -(stopLossPercent + 5); // Expected deviation threshold
+      
+      if (priceDeviationPercent < expectedMaxDeviation) {
+        console.warn(`⚠️  PRICE ANOMALY DETECTED for Bot ${bot.id}:`);
+        console.warn(`   Current price: $${price.toFixed(8)} | Average price: $${avgPrice.toFixed(8)}`);
+        console.warn(`   Deviation: ${priceDeviationPercent.toFixed(2)}% | Expected max: ${expectedMaxDeviation.toFixed(2)}%`);
+        console.warn(`   Possible causes: Extreme market crash, corrupted price feed, or API glitch`);
+        console.warn(`   SELL PROCEEDING - Monitor this transaction carefully`);
+      }
+    }
+    
     const usdtReceived = totalTokens * price;
 
     // For demo mode, just record the trade
