@@ -1,20 +1,87 @@
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BotCompletionHistory } from "@shared/schema";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Info, Copy, Share2 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Info, Copy, Share2, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { BotDetailModal } from "./bot-detail-modal";
+
+type SortOption = 'time_desc' | 'time_asc' | 'pnl_desc' | 'pnl_asc' | 'name_asc' | 'name_desc';
 
 export function BotHistory() {
   const { toast } = useToast();
   const [selectedBotId, setSelectedBotId] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<SortOption>('time_desc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
   
   const { data: history, isLoading } = useQuery<BotCompletionHistory[]>({
     queryKey: ['/api/bots/completion-history'],
   });
+
+  // Sort and paginate data
+  const { sortedHistory, totalPages } = useMemo(() => {
+    if (!history) return { sortedHistory: [], totalPages: 0 };
+    
+    // Sort
+    let sorted = [...history];
+    switch (sortBy) {
+      case 'time_desc':
+        sorted.sort((a, b) => {
+          const dateA = a.completedAt ? new Date(a.completedAt).getTime() : 0;
+          const dateB = b.completedAt ? new Date(b.completedAt).getTime() : 0;
+          return dateB - dateA; // Mới nhất trước
+        });
+        break;
+      case 'time_asc':
+        sorted.sort((a, b) => {
+          const dateA = a.completedAt ? new Date(a.completedAt).getTime() : 0;
+          const dateB = b.completedAt ? new Date(b.completedAt).getTime() : 0;
+          return dateA - dateB; // Cũ nhất trước
+        });
+        break;
+      case 'pnl_desc':
+        sorted.sort((a, b) => parseFloat(b.profitLossPercent) - parseFloat(a.profitLossPercent));
+        break;
+      case 'pnl_asc':
+        sorted.sort((a, b) => parseFloat(a.profitLossPercent) - parseFloat(b.profitLossPercent));
+        break;
+      case 'name_asc':
+        sorted.sort((a, b) => a.botName.localeCompare(b.botName, 'vi'));
+        break;
+      case 'name_desc':
+        sorted.sort((a, b) => b.botName.localeCompare(a.botName, 'vi'));
+        break;
+    }
+    
+    // Calculate pagination
+    const total = Math.ceil(sorted.length / itemsPerPage);
+    
+    return { sortedHistory: sorted, totalPages: total };
+  }, [history, sortBy]);
+
+  // Clamp current page when data changes (prevent empty table if data shrinks)
+  useEffect(() => {
+    if (totalPages > 0 && currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [totalPages, currentPage]);
+
+  // Get current page items
+  const paginatedHistory = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return sortedHistory.slice(startIndex, endIndex);
+  }, [sortedHistory, currentPage]);
+
+  // Reset to page 1 when sort changes
+  const handleSortChange = (value: SortOption) => {
+    setSortBy(value);
+    setCurrentPage(1);
+  };
 
   const handleCopyBotId = (botId: string) => {
     navigator.clipboard.writeText(botId);
@@ -80,7 +147,32 @@ export function BotHistory() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-semibold text-slate-200 px-1">Lịch sử Bot</h2>
+      {/* Header with Sort Controls */}
+      <div className="flex items-center justify-between px-1">
+        <h2 className="text-xl font-semibold text-slate-200">
+          Lịch sử Bot ({history.length})
+        </h2>
+        
+        <div className="flex items-center gap-2">
+          <ArrowUpDown className="w-4 h-4 text-slate-400" />
+          <Select value={sortBy} onValueChange={handleSortChange}>
+            <SelectTrigger 
+              className="w-[200px] bg-slate-900 border-slate-700 text-slate-300"
+              data-testid="select-sort"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="bg-slate-900 border-slate-700">
+              <SelectItem value="time_desc">Mới nhất trước</SelectItem>
+              <SelectItem value="time_asc">Cũ nhất trước</SelectItem>
+              <SelectItem value="pnl_desc">PNL cao nhất</SelectItem>
+              <SelectItem value="pnl_asc">PNL thấp nhất</SelectItem>
+              <SelectItem value="name_asc">Tên A → Z</SelectItem>
+              <SelectItem value="name_desc">Tên Z → A</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
       
       <Card className="bg-slate-950 border-slate-800 overflow-hidden">
         <div className="overflow-x-auto">
@@ -97,7 +189,7 @@ export function BotHistory() {
               </tr>
             </thead>
             <tbody>
-              {history.map((bot) => {
+              {paginatedHistory.map((bot) => {
                 const totalInvested = parseFloat(bot.totalInvested);
                 const finalValue = parseFloat(bot.finalValue);
                 const profitLoss = finalValue - totalInvested;
@@ -197,6 +289,75 @@ export function BotHistory() {
             </tbody>
           </table>
         </div>
+        
+        {/* Pagination Controls */}
+        {totalPages > 1 && (
+          <div className="border-t border-slate-800 px-6 py-4 flex items-center justify-between">
+            <div className="text-sm text-slate-400">
+              Trang {currentPage} / {totalPages} ({sortedHistory.length} bot)
+            </div>
+            
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="bg-slate-900 border-slate-700 text-slate-300 disabled:opacity-50"
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                data-testid="button-prev-page"
+              >
+                <ChevronLeft className="w-4 h-4 mr-1" />
+                Trước
+              </Button>
+              
+              <div className="flex gap-1">
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => {
+                  // Show first, last, current, and adjacent pages
+                  if (
+                    page === 1 || 
+                    page === totalPages || 
+                    (page >= currentPage - 1 && page <= currentPage + 1)
+                  ) {
+                    return (
+                      <Button
+                        key={page}
+                        variant={page === currentPage ? "default" : "outline"}
+                        size="sm"
+                        className={`min-w-[40px] ${
+                          page === currentPage 
+                            ? 'bg-blue-600 hover:bg-blue-700 text-white' 
+                            : 'bg-slate-900 border-slate-700 text-slate-300'
+                        }`}
+                        onClick={() => setCurrentPage(page)}
+                        data-testid={`button-page-${page}`}
+                      >
+                        {page}
+                      </Button>
+                    );
+                  } else if (
+                    page === currentPage - 2 || 
+                    page === currentPage + 2
+                  ) {
+                    return <span key={page} className="text-slate-500 px-2">...</span>;
+                  }
+                  return null;
+                })}
+              </div>
+              
+              <Button
+                variant="outline"
+                size="sm"
+                className="bg-slate-900 border-slate-700 text-slate-300 disabled:opacity-50"
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                data-testid="button-next-page"
+              >
+                Sau
+                <ChevronRight className="w-4 h-4 ml-1" />
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
 
       <BotDetailModal 
