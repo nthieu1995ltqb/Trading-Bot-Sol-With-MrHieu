@@ -382,45 +382,34 @@ export function TokenDashboard({ chainId, pairId, tokenSymbol }: TokenDashboardP
 
         {/* Pool Info */}
         <Card data-testid="card-pool-info">
-          <CardHeader className="pb-3">
+          <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
               <Clock className="w-4 h-4 text-orange-400" />
               Thông tin Pool
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-gray-400">Tuổi pool:</span>
-              <span className="text-white" data-testid="text-pool-age">
-                {tokenData.pairCreatedAt
-                  ? formatDistanceToNow(new Date(tokenData.pairCreatedAt), { locale: vi, addSuffix: true })
-                  : 'N/A'}
+          <CardContent className="pt-2">
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <span className="text-gray-400">Tuổi pool: 
+                <span className="text-white ml-1" data-testid="text-pool-age">
+                  {tokenData.pairCreatedAt
+                    ? formatDistanceToNow(new Date(tokenData.pairCreatedAt), { locale: vi, addSuffix: true })
+                    : 'N/A'}
+                </span>
               </span>
+              {tokenData.url && (
+                <a
+                  href={tokenData.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1 text-blue-400 hover:text-blue-300 transition-colors whitespace-nowrap"
+                  data-testid="link-dexscreener"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  Xem trên DexScreener
+                </a>
+              )}
             </div>
-            {tokenData.url && (
-              <a
-                href={tokenData.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 text-blue-400 hover:text-blue-300 transition-colors"
-                data-testid="link-dexscreener"
-              >
-                <ExternalLink className="w-3 h-3" />
-                Xem trên DexScreener
-              </a>
-            )}
-            {tokenData.info?.websites && tokenData.info.websites.length > 0 && (
-              <a
-                href={tokenData.info.websites[0].url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 text-blue-400 hover:text-blue-300 transition-colors"
-                data-testid="link-website"
-              >
-                <ExternalLink className="w-3 h-3" />
-                Website
-              </a>
-            )}
           </CardContent>
         </Card>
       </div>
